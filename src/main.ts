@@ -76,6 +76,7 @@ async function playForever(musicDir: string, player: Player, emit: Emit, discard
         const track = player.next(tracks);
         if (!track) {
             console.log(`player::nothing to play in > ${musicDir}`);
+            await covers?.stop();
             await sleep(RETRY_DELAY_MS);
             continue;
         }
@@ -93,7 +94,7 @@ async function playForever(musicDir: string, player: Player, emit: Emit, discard
     }
 }
 
-/** Plays a track while showing its card, if the screen share is free. */
+/** Plays a track while showing its card, if the screen share is free. The share stays open after it. */
 async function playTrack(track: string, player: Player, emit: Emit, covers?: CoverShare) {
     // A file ffprobe cannot read still gets a name, and ffmpeg reports what is wrong with it.
     const info = await readTrackInfo(track).catch((): TrackInfo => ({ title: trackName(track), hasPicture: false }));
@@ -112,7 +113,6 @@ async function playTrack(track: string, player: Player, emit: Emit, covers?: Cov
     } finally {
         // A skip has already closed the track.
         if (!signal.aborted) { player.end(); }
-        await covers?.stop();
     }
 }
 
@@ -121,11 +121,13 @@ async function shareCard(track: string, info: TrackInfo, covers: CoverShare) {
     try {
         const [card, glyphs] = await Promise.all([renderCard(track, info), renderGlyphs()]);
         const draw = (elapsed: number) => drawProgress(card, glyphs, elapsed, info.duration);
-        await covers.start(draw(0));
+        await covers.show(draw(0));
         return (elapsed: number) => covers.update(draw(elapsed));
     } catch (error) {
         // The card is a bonus: the music plays without it.
         console.error("cover::error >", (error as Error).message);
+        // Better no card than the card of the previous track.
+        await covers.stop();
         return undefined;
     }
 }

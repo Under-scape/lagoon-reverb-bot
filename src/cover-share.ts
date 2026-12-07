@@ -20,7 +20,12 @@ export class CoverShare {
         });
     }
 
-    start(frame: Uint8Array): Promise<void> {
+    /** Shows a picture, keeping the current share open so that viewers see no cut. */
+    show(frame: Uint8Array): Promise<void> {
+        if (this.video) {
+            this.video.update(frame);
+            return Promise.resolve();
+        }
         // A failure must not stop the music.
         this.starting = this.share(frame).catch(async (error) => {
             console.error("cover::error >", error.message);

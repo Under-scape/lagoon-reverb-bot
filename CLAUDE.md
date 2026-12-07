@@ -75,6 +75,7 @@ Chat commands: `chat.ts` (messages) → `commands.ts` → `player.ts` (queue, pa
 - The card is drawn once per track by ffmpeg as a raw I420 frame; `progress.ts` redraws only the bar and time in memory, following the audio chunks sent.
 - Text uses the static Sora weights in `assets/fonts/` (instanced from Lagoon's `Sora-Variable.ttf` with fontTools), and a system font for non-Latin text.
 - The card goes through `screen_share` (`START`, then `produce` video, then `STOP`). On an admin takeover the previous sharer gets no `STOP`, only the admin's `START`. The server accepts `STOP` from anyone, so only send it while owning the share.
+- The share is kept open across tracks: only the picture changes (`CoverShare.show`). It is released on shutdown or when there is nothing to show.
 - Lagoon disconnects whoever sends a message of 255 bytes or more, and echoes messages to their sender.
 - Chat input is untrusted: it selects among listed files and is never used as a path. Admin rights come from the server's `author_is_admin`.
 - `!url` (`download.ts`) must never reach private addresses: check every redirect and the address actually connected to. Downloaded files end in `.download` and are always opened as MP3 (`ffmpeg-input.ts`): use `inputArgs` for any ffmpeg input.

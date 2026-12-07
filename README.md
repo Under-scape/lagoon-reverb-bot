@@ -31,12 +31,14 @@ The Lagoon server must support messages. Its web interface may not display them 
 
 ## Now playing
 
-On each track, the bot tries to show a card through the room's screen share: the embedded
+The bot shows a card of the current track through the room's screen share: the embedded
 cover (or a placeholder), the title, artist and album from the tags (the file name without a
 title), and the progress.
 
+- the share stays open from one track to the next, so non-admins cannot share while the bot plays;
 - if someone else is already sharing, the server refuses and only the music plays;
-- an admin can take the screen share over at any time; the bot leaves it to them.
+- an admin can take the screen share over at any time; the bot leaves it to them, and asks again
+  on the next track.
 
 Set `COVER_STREAM=false` to turn this off.
 
