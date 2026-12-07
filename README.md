@@ -6,16 +6,19 @@ It logs in with a regular Lagoon account, then publishes an audio track with
 [mediasoup-client](https://mediasoup.org/), using [`@roamhq/wrtc`](https://github.com/WonderInventions/node-webrtc)
 as the WebRTC implementation. ffmpeg decodes the files. The bot never listens, so it shows as deafened.
 
-## Cover art
+## Now playing
 
-When a track embeds a picture, the bot shows it through the room's screen share for the
-duration of the track, and tries again on each track:
+On each track, the bot tries to show a card through the room's screen share: the embedded
+cover (or a placeholder), the title, artist and album from the tags (the file name without a
+title), and the progress.
 
 - if someone else is already sharing, the server refuses and only the music plays;
 - an admin can take the screen share over at any time; the bot leaves it to them.
 
+Set `COVER_STREAM=false` to turn this off.
+
 The bot's account must have `is_admin: false`: the server lets admins take over shares, so the
-bot disables cover art for an admin account.
+bot disables the card for an admin account.
 
 If the bot is killed or loses the connection while sharing, Lagoon keeps the screen share
 locked for non-admins until Lagoon restarts or an admin starts and stops a share.
@@ -48,6 +51,7 @@ The bot takes one of the room's `MAX_CONNECTED` places.
 | `MUSIC_DIR` | Folder holding the music | `music` |
 | `MUSIC_VOLUME` | Output volume (`1` is the original level) | `0.4` |
 | `MUSIC_SHUFFLE` | `true` to play in random order | `false` |
+| `COVER_STREAM` | `false` to never use the screen share to show the current track | `true` |
 
 ## Running
 
@@ -55,7 +59,7 @@ Run the commands from the project root. Node.js 22+ is required on the host to i
 
 ### Docker
 
-The image only holds ffmpeg: the project is mounted on `/app`.
+The image only holds ffmpeg and fonts: the project is mounted on `/app`.
 
 ```bash
 npm install
@@ -68,7 +72,7 @@ The container restarts by itself when the connection drops.
 
 ### Without Docker
 
-Requires `ffmpeg`.
+Requires `ffmpeg`, and `fontconfig` with a font for the card.
 
 ```bash
 npm install

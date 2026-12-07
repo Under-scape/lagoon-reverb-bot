@@ -2,14 +2,17 @@ import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isAdminToken, login, webSocketUrl } from "./api";
-import { playFile } from "./audio";
+import { CHUNK_MS, playFile } from "./audio";
 import { Config, readConfig } from "./config";
-import { readCover } from "./cover";
+import { renderCard } from "./card";
 import { CoverShare, PublishVideo } from "./cover-share";
 import { listTracks, shuffled } from "./playlist";
 import { createSender } from "./producer";
+import { drawProgress, renderGlyphs } from "./progress";
 import { Signaling } from "./signaling";
+import { readTrackInfo } from "./track-info";
 
+const CHUNKS_PER_SECOND = 1000 / CHUNK_MS;
 // Pause before trying again when there is nothing to play, to avoid a busy loop.
 const RETRY_DELAY_MS = 5_000;
 
@@ -29,7 +32,7 @@ async function main() {
     // The bot never listens, so it shows as deafened.
     signaling.send("sync_client_state", { is_muted: false, is_deafened: true });
 
-    const covers = createCoverShare(jwt, signaling, auth.uuid, sender.publishVideo);
+    const covers = config.coverStream ? createCoverShare(jwt, signaling, auth.uuid, sender.publishVideo) : undefined;
     stopOnSignals(signaling, covers);
 
     await playForever(config, emit, covers);
@@ -65,14 +68,33 @@ async function playForever(config: Config, emit: (samples: Int16Array) => void, 
     }
 }
 
-/** Plays a track while showing its cover, if it has one and the screen share is free. */
+/** Plays a track while showing its card, if the screen share is free. */
 async function playTrack(track: string, volume: number, emit: (samples: Int16Array) => void, covers?: CoverShare) {
-    const cover = covers && await readCover(track);
-    if (cover) { await covers.start(cover); }
+    const showProgress = covers && await shareCard(track, covers);
+    let chunks = 0;
     try {
-        await playFile(track, volume, emit);
+        await playFile(track, volume, (samples) => {
+            emit(samples);
+            // Counting what was sent keeps the progress in step with the sound.
+            if (++chunks % CHUNKS_PER_SECOND === 0) { showProgress?.(chunks / CHUNKS_PER_SECOND); }
+        });
     } finally {
         await covers?.stop();
+    }
+}
+
+/** Returns the function updating the progress on the shared card. */
+async function shareCard(track: string, covers: CoverShare) {
+    try {
+        const info = await readTrackInfo(track);
+        const [card, glyphs] = await Promise.all([renderCard(track, info), renderGlyphs()]);
+        const draw = (elapsed: number) => drawProgress(card, glyphs, elapsed, info.duration);
+        await covers.start(draw(0));
+        return (elapsed: number) => covers.update(draw(elapsed));
+    } catch (error) {
+        // The card is a bonus: the music plays without it.
+        console.error("cover::error >", (error as Error).message);
+        return undefined;
     }
 }
 

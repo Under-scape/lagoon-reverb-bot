@@ -5,6 +5,7 @@ export type Config = {
     musicDir: string;
     volume: number;
     shuffle: boolean;
+    coverStream: boolean;
 };
 
 export function readConfig(env: NodeJS.ProcessEnv): Config {
@@ -15,6 +16,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
         musicDir: env.MUSIC_DIR || "music",
         volume: readVolume(env.MUSIC_VOLUME || "0.4"),
         shuffle: env.MUSIC_SHUFFLE === "true",
+        coverStream: env.COVER_STREAM !== "false",
     };
 }
 

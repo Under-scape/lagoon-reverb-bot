@@ -4,5 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 docker buildx build -t lagoon-reverb-bot .
-docker rm -f lagoon-reverb-bot 2>/dev/null || true
+# Stopped first: killing the bot while it shares would lock Lagoon's screen share.
+docker stop lagoon-reverb-bot 2>/dev/null || true
+docker rm lagoon-reverb-bot 2>/dev/null || true
 docker run -d --init --restart unless-stopped --name lagoon-reverb-bot -v "$(pwd)":/app "$@" lagoon-reverb-bot

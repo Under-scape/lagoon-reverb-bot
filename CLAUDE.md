@@ -61,15 +61,16 @@ npm run typecheck
 ./run.sh            # rebuild the Docker image and (re)start the bot
 ```
 
-The Docker image only holds ffmpeg: the project is bind-mounted on `/app`, so `node_modules` must exist.
+The Docker image only holds ffmpeg and fonts: the project is bind-mounted on `/app`, so `node_modules` must exist.
 
 ## Architecture
 
-`main.ts`: HTTP login (`api.ts`) → WebSocket (`signaling.ts`) → `auth` → send transport (`producer.ts`) → playback loop (`playlist.ts`, `audio.ts`, `cover.ts`, `cover-share.ts`).
+`main.ts`: HTTP login (`api.ts`) → WebSocket (`signaling.ts`) → `auth` → send transport (`producer.ts`) → playback loop (`playlist.ts`, `audio.ts`, `track-info.ts`, `card.ts`, `progress.ts`, `cover-share.ts`).
 
 - The protocol is defined by Lagoon's `server/src/ws/body.rs`. The server closes the connection on invalid requests, and after 30 s of silence.
 - `@roamhq/wrtc` provides the WebRTC globals; the mediasoup handler is forced to `Chrome111`.
 - ffmpeg outputs 48 kHz stereo PCM, fed to `RTCAudioSource` in exact 10 ms chunks paced by `audio.ts`.
-- Cover art goes through `screen_share` (`START`, then `produce` video, then `STOP`). On an admin takeover the previous sharer gets no `STOP`, only the admin's `START`. The server accepts `STOP` from anyone, so only send it while owning the share.
+- The card is drawn once per track by ffmpeg as a raw I420 frame; `progress.ts` redraws only the bar and time in memory, following the audio chunks sent.
+- The card goes through `screen_share` (`START`, then `produce` video, then `STOP`). On an admin takeover the previous sharer gets no `STOP`, only the admin's `START`. The server accepts `STOP` from anyone, so only send it while owning the share.
 - There is no reconnection logic: the process exits and Docker restarts it.
 - Logs use the `scope::event > detail` format. Never log the password or the token.

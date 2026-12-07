@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 export const SAMPLE_RATE = 48_000;
 export const CHANNELS = 2;
 // WebRTC audio sources take exactly 10 ms of audio at a time.
-const CHUNK_MS = 10;
+export const CHUNK_MS = 10;
 export const FRAMES_PER_CHUNK = SAMPLE_RATE * CHUNK_MS / 1000;
 export const CHUNK_BYTES = FRAMES_PER_CHUNK * CHANNELS * Int16Array.BYTES_PER_ELEMENT;
 

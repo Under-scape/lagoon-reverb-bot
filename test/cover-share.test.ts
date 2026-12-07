@@ -16,7 +16,7 @@ function setup(answer = "ACCEPT") {
     } as unknown as Signaling;
     const share = new CoverShare(signaling, "bot", async () => {
         open++;
-        return { close: () => { open--; } };
+        return { update: () => {}, close: () => { open--; } };
     });
     return { share, requests, openVideos: () => open, receive: (data: object) => listener(data) };
 }

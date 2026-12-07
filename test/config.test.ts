@@ -12,11 +12,16 @@ test("applies defaults, including for empty variables", () => {
         musicDir: "music",
         volume: 0.4,
         shuffle: false,
+        coverStream: true,
     });
 });
 
 test("keeps only the origin of the URL", () => {
     assert.equal(readConfig({ ...account, LAGOON_URL: "https://lagoon.example.com/login" }).url, "https://lagoon.example.com");
+});
+
+test("lets cover streaming be turned off", () => {
+    assert.equal(readConfig({ ...account, COVER_STREAM: "false" }).coverStream, false);
 });
 
 test("rejects missing or invalid values", () => {

@@ -3,11 +3,11 @@ import { Device } from "mediasoup-client";
 import type { Transport } from "mediasoup-client/types";
 import type { Signaling } from "./signaling";
 import { CHANNELS, SAMPLE_RATE, FRAMES_PER_CHUNK } from "./audio";
-import { COVER_SIZE } from "./cover";
+import { CARD_HEIGHT, CARD_WIDTH } from "./card";
 import type { VideoStream } from "./cover-share";
 
 // A still picture needs few frames, but late viewers need some to see anything.
-const COVER_FRAME_INTERVAL_MS = 200;
+const FRAME_INTERVAL_MS = 200;
 
 // mediasoup-client expects the browser's WebRTC globals.
 Object.assign(globalThis, {
@@ -70,18 +70,21 @@ async function publishAudio(transport: Transport) {
     });
 }
 
-/** Publishes a video that keeps showing the same picture until closed. */
+/** Publishes a video that keeps showing the latest picture until closed. */
 async function publishStill(transport: Transport, data: Uint8Array): Promise<VideoStream> {
     const source = new wrtc.nonstandard.RTCVideoSource();
     const producer = await transport.produce({
         track: source.createTrack() as any,
         encodings: [{ maxBitrate: 1_000_000 }],
     });
-    const frame = { width: COVER_SIZE, height: COVER_SIZE, data };
+    const frame = { width: CARD_WIDTH, height: CARD_HEIGHT, data };
     source.onFrame(frame);
-    const timer = setInterval(() => source.onFrame(frame), COVER_FRAME_INTERVAL_MS);
+    const timer = setInterval(() => source.onFrame(frame), FRAME_INTERVAL_MS);
 
     return {
+        update(picture: Uint8Array) {
+            frame.data = picture;
+        },
         close() {
             clearInterval(timer);
             producer.close();

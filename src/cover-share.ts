@@ -1,6 +1,6 @@
 import type { Signaling } from "./signaling";
 
-export type VideoStream = { close(): void };
+export type VideoStream = { update(frame: Uint8Array): void; close(): void };
 export type PublishVideo = (frame: Uint8Array) => Promise<VideoStream>;
 
 /**
@@ -29,6 +29,11 @@ export class CoverShare {
         return this.starting;
     }
 
+    /** Changes the picture, and does nothing while the screen is not ours. */
+    update(frame: Uint8Array) {
+        this.video?.update(frame);
+    }
+
     async stop() {
         // Stopping before the server answered would leave the screen share locked.
         await this.starting;
@@ -46,6 +51,7 @@ export class CoverShare {
         // Taken over while the video was being published.
         if (!this.owned) { return video.close(); }
         this.video = video;
+        console.log("cover::sharing");
     }
 
     private async release() {
