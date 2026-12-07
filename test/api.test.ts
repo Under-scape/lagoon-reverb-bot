@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { login, webSocketUrl } from "../src/api";
+import { isAdminToken, login, webSocketUrl } from "../src/api";
 
 test("logs in and returns the token", async (t) => {
     const server = createServer(async (request, response) => {
@@ -23,4 +23,11 @@ test("logs in and returns the token", async (t) => {
 test("derives the WebSocket URL", () => {
     assert.equal(webSocketUrl("http://localhost:3030"), "ws://localhost:3030/ws");
     assert.equal(webSocketUrl("https://lagoon.example.com"), "wss://lagoon.example.com/ws");
+});
+
+test("reads the admin flag of a token", () => {
+    const token = (claims: object) => `header.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
+
+    assert.equal(isAdminToken(token({ is_admin: true })), true);
+    assert.equal(isAdminToken(token({ is_admin: false })), false);
 });

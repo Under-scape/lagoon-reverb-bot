@@ -39,3 +39,15 @@ test("rejects pending requests when the connection closes", async () => {
     await assert.rejects(answer, /closed/);
     assert.ok(closed);
 });
+
+test("passes on what the server sends on its own", () => {
+    const socket = fakeSocket();
+    const signaling = new Signaling(socket);
+    const received: object[] = [];
+    signaling.on("screen_share", (data) => received.push(data));
+
+    socket.emit("message", { kind: "screen_share", data: { status: "START" }, transaction_uuid: "other" });
+
+    assert.deepEqual(received, [{ status: "START" }]);
+    signaling.close();
+});

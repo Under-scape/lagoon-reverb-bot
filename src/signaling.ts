@@ -17,6 +17,7 @@ export class Signaling {
 
     private pending = new Map<string, PendingRequest>();
     private ping: NodeJS.Timeout;
+    private listeners = new Map<string, (data: any) => void>();
 
     constructor(private socket: Socket, onClose: () => void = () => {}) {
         socket.addEventListener("message", (event) => this.receive(String(event.data)));
@@ -34,6 +35,11 @@ export class Signaling {
             socket.addEventListener("error", () => reject(new Error(`Cannot connect to ${url}`)));
         });
         return new Signaling(socket, onClose);
+    }
+
+    /** Listens to what the server sends on its own, as opposed to answers to requests. */
+    on(kind: string, listener: (data: any) => void) {
+        this.listeners.set(kind, listener);
     }
 
     send(kind: string, data: object = {}, transactionUuid: string = randomUUID()) {
@@ -60,7 +66,10 @@ export class Signaling {
     private receive(raw: string) {
         const message = JSON.parse(raw);
         const request = this.pending.get(message.transaction_uuid);
-        if (!request) { return; }
+        if (!request) {
+            this.listeners.get(message.kind)?.(message.data);
+            return;
+        }
 
         this.pending.delete(message.transaction_uuid);
         clearTimeout(request.timer);

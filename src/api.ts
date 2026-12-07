@@ -14,3 +14,8 @@ export async function login(url: string, id: string, password: string): Promise<
 export function webSocketUrl(url: string): string {
     return `${url.replace(/^http/, "ws")}/ws`;
 }
+
+export function isAdminToken(jwt: string): boolean {
+    const payload = Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString();
+    return JSON.parse(payload).is_admin === true;
+}

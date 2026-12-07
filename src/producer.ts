@@ -1,7 +1,13 @@
 import wrtc from "@roamhq/wrtc";
 import { Device } from "mediasoup-client";
+import type { Transport } from "mediasoup-client/types";
 import type { Signaling } from "./signaling";
 import { CHANNELS, SAMPLE_RATE, FRAMES_PER_CHUNK } from "./audio";
+import { COVER_SIZE } from "./cover";
+import type { VideoStream } from "./cover-share";
+
+// A still picture needs few frames, but late viewers need some to see anything.
+const COVER_FRAME_INTERVAL_MS = 200;
 
 // mediasoup-client expects the browser's WebRTC globals.
 Object.assign(globalThis, {
@@ -13,8 +19,8 @@ Object.assign(globalThis, {
     RTCRtpTransceiver: wrtc.RTCRtpTransceiver,
 });
 
-/** Publishes an audio track in the room and returns the function that feeds it PCM samples. */
-export async function publishAudio(signaling: Signaling, onFailure: () => void) {
+/** Opens the transport carrying everything the bot publishes in the room. */
+export async function createSender(signaling: Signaling, onFailure: () => void) {
     const { rtp_capabilities } = await signaling.request("rtp_capabilities");
     // The handler cannot be detected without a browser user agent.
     const device = new Device({ handlerName: "Chrome111" });
@@ -41,6 +47,14 @@ export async function publishAudio(signaling: Signaling, onFailure: () => void) 
         if (state === "failed") { onFailure(); }
     });
 
+    return {
+        publishAudio: () => publishAudio(transport),
+        publishVideo: (frame: Uint8Array) => publishStill(transport, frame),
+    };
+}
+
+/** Publishes an audio track and returns the function that feeds it PCM samples. */
+async function publishAudio(transport: Transport) {
     const source = new wrtc.nonstandard.RTCAudioSource();
     await transport.produce({
         track: source.createTrack() as any,
@@ -54,4 +68,23 @@ export async function publishAudio(signaling: Signaling, onFailure: () => void) 
         channelCount: CHANNELS,
         numberOfFrames: FRAMES_PER_CHUNK,
     });
+}
+
+/** Publishes a video that keeps showing the same picture until closed. */
+async function publishStill(transport: Transport, data: Uint8Array): Promise<VideoStream> {
+    const source = new wrtc.nonstandard.RTCVideoSource();
+    const producer = await transport.produce({
+        track: source.createTrack() as any,
+        encodings: [{ maxBitrate: 1_000_000 }],
+    });
+    const frame = { width: COVER_SIZE, height: COVER_SIZE, data };
+    source.onFrame(frame);
+    const timer = setInterval(() => source.onFrame(frame), COVER_FRAME_INTERVAL_MS);
+
+    return {
+        close() {
+            clearInterval(timer);
+            producer.close();
+        },
+    };
 }

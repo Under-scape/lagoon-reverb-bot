@@ -6,6 +6,20 @@ It logs in with a regular Lagoon account, then publishes an audio track with
 [mediasoup-client](https://mediasoup.org/), using [`@roamhq/wrtc`](https://github.com/WonderInventions/node-webrtc)
 as the WebRTC implementation. ffmpeg decodes the files. The bot never listens, so it shows as deafened.
 
+## Cover art
+
+When a track embeds a picture, the bot shows it through the room's screen share for the
+duration of the track, and tries again on each track:
+
+- if someone else is already sharing, the server refuses and only the music plays;
+- an admin can take the screen share over at any time; the bot leaves it to them.
+
+The bot's account must have `is_admin: false`: the server lets admins take over shares, so the
+bot disables cover art for an admin account.
+
+If the bot is killed or loses the connection while sharing, Lagoon keeps the screen share
+locked for non-admins until Lagoon restarts or an admin starts and stops a share.
+
 ## Setup
 
 1. Create an account for the bot in Lagoon's `config.yaml` and restart Lagoon:
