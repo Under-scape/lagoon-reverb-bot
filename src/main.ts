@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { basename } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isAdminToken, login, webSocketUrl } from "./api";
 import { CHUNK_MS, playFile } from "./audio";
@@ -7,6 +8,7 @@ import { listenToCommands } from "./chat";
 import { readConfig } from "./config";
 import { renderCard } from "./card";
 import { CoverShare, PublishVideo } from "./cover-share";
+import { Downloads } from "./download";
 import { LANGUAGES } from "./i18n";
 import { trackName } from "./library";
 import { Player } from "./player";
@@ -40,14 +42,19 @@ async function main() {
     stopOnSignals(signaling, covers);
 
     const player = new Player(config.volume, config.shuffle);
+    const downloads = new Downloads(join(tmpdir(), "lagoon-reverb-bot-links"));
+    await downloads.clear();
     listenToCommands(signaling, auth.uuid, {
+        fetchLink: (link) => downloads.fetch(link),
+        discard: (path) => downloads.discard(path),
+        linksForAll: config.linksForAll,
         player,
         messages: LANGUAGES[config.language],
         musicDir: config.musicDir,
         listTracks: () => listTracks(config.musicDir),
     });
 
-    await playForever(config.musicDir, player, emit, covers);
+    await playForever(config.musicDir, player, emit, (track) => downloads.discard(track), covers);
 }
 
 function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publishVideo: PublishVideo) {
@@ -61,7 +68,7 @@ function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publi
 
 type Emit = (samples: Int16Array) => void;
 
-async function playForever(musicDir: string, player: Player, emit: Emit, covers?: CoverShare) {
+async function playForever(musicDir: string, player: Player, emit: Emit, discard: (track: string) => Promise<void>, covers?: CoverShare) {
     let failures = 0;
     while (true) {
         // Listed again for each track so that new files are picked up without a restart.
@@ -81,6 +88,8 @@ async function playForever(musicDir: string, player: Player, emit: Emit, covers?
             // Every file failing would otherwise make a busy loop.
             if (++failures >= tracks.length) { await sleep(RETRY_DELAY_MS); }
         }
+        // Only downloaded tracks are deleted.
+        await discard(track);
     }
 }
 

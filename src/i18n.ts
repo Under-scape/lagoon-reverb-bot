@@ -1,5 +1,5 @@
 const en = {
-    help: "Commands: !help !np !skip !pause !resume !search <words> !play <words> !queue !volume <0-100> (admins)",
+    help: "Commands: !help !np !skip !pause !resume !search <words> !play <words> !url <mp3 link> !queue !volume <0-100> (admins)",
     unknown: "Unknown command, see !help",
     nothingPlaying: "Nothing is playing.",
     nowPlaying: (title: string, time: string) => `Now playing: ${title} (${time})`,
@@ -20,12 +20,19 @@ const en = {
     volume: (percent: number) => `Volume: ${percent}%`,
     invalidVolume: "The volume goes from 0 to 100.",
     adminOnly: "Only admins can do that.",
+    missingLink: "Add a link, e.g. !url https://example.com/song.mp3",
+    invalidLink: "This is not a valid http or https link.",
+    forbiddenLink: "This address is not allowed.",
+    tooLarge: "The file is too large.",
+    notMp3: "The link does not lead to an MP3 file.",
+    downloadFailed: "The download failed.",
+    busy: "Another download is running, try again in a moment.",
 };
 
 export type Messages = typeof en;
 
 const fr: Messages = {
-    help: "Commandes : !help !np !skip !pause !resume !search <mots> !play <mots> !queue !volume <0-100> (admins)",
+    help: "Commandes : !help !np !skip !pause !resume !search <mots> !play <mots> !url <lien mp3> !queue !volume <0-100> (admins)",
     unknown: "Commande inconnue, voir !help",
     nothingPlaying: "Rien n'est en cours de lecture.",
     nowPlaying: (title, time) => `En cours : ${title} (${time})`,
@@ -46,6 +53,13 @@ const fr: Messages = {
     volume: (percent) => `Volume : ${percent} %`,
     invalidVolume: "Le volume va de 0 à 100.",
     adminOnly: "Réservé aux admins.",
+    missingLink: "Ajoute un lien, par exemple !url https://example.com/son.mp3",
+    invalidLink: "Ce n'est pas un lien http ou https valide.",
+    forbiddenLink: "Cette adresse n'est pas autorisée.",
+    tooLarge: "Le fichier est trop gros.",
+    notMp3: "Le lien ne mène pas à un fichier MP3.",
+    downloadFailed: "Le téléchargement a échoué.",
+    busy: "Un autre téléchargement est en cours, réessaie dans un instant.",
 };
 
 export const LANGUAGES = { en, fr };

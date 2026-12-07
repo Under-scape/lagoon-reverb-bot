@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CommandContext, parseCommand, runCommand } from "../src/commands";
+import { DownloadError } from "../src/download";
 import { LANGUAGES } from "../src/i18n";
 import { Player } from "../src/player";
 
@@ -12,9 +13,15 @@ function setup() {
         messages: LANGUAGES.en,
         musicDir: "music",
         listTracks: async () => tracks,
+        fetchLink: async (link) => {
+            if (link.includes("page")) { throw new DownloadError("notMp3"); }
+            return "/tmp/links/id/song.download";
+        },
+        discard: async () => {},
+        linksForAll: false,
     };
     const run = (content: string, isAdmin = false) => runCommand(parseCommand(content)!, isAdmin, context);
-    return { player: context.player, run };
+    return { player: context.player, context, run };
 }
 
 test("recognizes commands only", () => {
@@ -58,4 +65,15 @@ test("lets only admins change the volume, within range", async () => {
     assert.equal(player.volume, 0.4);
     assert.deepEqual(await run("!volume 80", true), ["Volume: 80%"]);
     assert.deepEqual(await run("!volume"), ["Volume: 80%"]);
+});
+
+test("queues links, for admins unless opened to all", async () => {
+    const { player, context, run } = setup();
+
+    assert.deepEqual(await run("!url https://example.com/song.mp3"), ["Only admins can do that."]);
+    assert.deepEqual(await run("!url", true), ["Add a link, e.g. !url https://example.com/song.mp3"]);
+    assert.deepEqual(await run("!url https://example.com/page", true), ["The link does not lead to an MP3 file."]);
+    context.linksForAll = true;
+    assert.deepEqual(await run("!url https://example.com/song.mp3"), ["Queued #1: song"]);
+    assert.equal(player.queue.length, 1);
 });

@@ -20,7 +20,7 @@ test("answers others but never itself", async () => {
         on: (_kind: string, callback: typeof listener) => { listener = callback; },
         send: (_kind: string, { content }: { content: string }) => { sent.push(content); },
     } as unknown as Signaling;
-    listenToCommands(signaling, "bot", { player: new Player(1, false), messages: LANGUAGES.fr, musicDir: "music", listTracks: async () => [] });
+    listenToCommands(signaling, "bot", { player: new Player(1, false), messages: LANGUAGES.fr, musicDir: "music", listTracks: async () => [], fetchLink: async () => "", discard: async () => {}, linksForAll: false });
 
     await listener({ content: "!np", author_uuid: "bot" });
     await listener({ content: "bonjour", author_uuid: "user" });

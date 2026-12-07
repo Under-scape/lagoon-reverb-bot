@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
+import { inputArgs } from "./ffmpeg-input";
 
 export const SAMPLE_RATE = 48_000;
 export const CHANNELS = 2;
@@ -65,7 +66,7 @@ export async function playFile(path: string, emit: (samples: Int16Array) => void
     if (signal?.aborted) { return; }
     const ffmpeg = spawn("ffmpeg", [
         "-hide_banner", "-nostats", "-loglevel", "error",
-        "-i", path,
+        ...inputArgs(path),
         "-vn",
         "-f", "s16le", "-ar", String(SAMPLE_RATE), "-ac", String(CHANNELS),
         "pipe:1",

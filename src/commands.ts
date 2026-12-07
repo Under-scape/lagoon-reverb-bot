@@ -1,3 +1,4 @@
+import { DownloadError } from "./download";
 import type { Messages } from "./i18n";
 import { searchTracks, trackName } from "./library";
 import type { Player } from "./player";
@@ -12,6 +13,10 @@ export type CommandContext = {
     messages: Messages;
     musicDir: string;
     listTracks: () => Promise<string[]>;
+    /** Fetches the file of a link and returns its path. */
+    fetchLink: (link: string) => Promise<string>;
+    discard: (path: string) => Promise<void>;
+    linksForAll: boolean;
 };
 
 export function parseCommand(content: string): Command | undefined {
@@ -33,6 +38,7 @@ export async function runCommand({ name, argument }: Command, isAdmin: boolean, 
         case "resume": return [resume(context)];
         case "search": return search(argument, context);
         case "play": return play(argument, context);
+        case "url": return [await playLink(argument, isAdmin, context)];
         case "queue": return listQueue(context);
         case "volume": return [changeVolume(argument, isAdmin, context)];
         default: return [messages.unknown];
@@ -81,6 +87,24 @@ async function play(words: string, context: CommandContext): Promise<string[]> {
     if (!position) { return [messages.queueFull]; }
     const queued = messages.queued(trackName(track), position);
     return others.length ? [queued, messages.otherMatches(others.length)] : [queued];
+}
+
+async function playLink(link: string, isAdmin: boolean, context: CommandContext): Promise<string> {
+    const { player, messages } = context;
+    if (!isAdmin && !context.linksForAll) { return messages.adminOnly; }
+    if (!link) { return messages.missingLink; }
+    if (player.isQueueFull) { return messages.queueFull; }
+    try {
+        const track = await context.fetchLink(link);
+        const position = player.enqueue(track);
+        if (position) { return messages.queued(trackName(track), position); }
+        // The queue filled up during the download.
+        await context.discard(track);
+        return messages.queueFull;
+    } catch (error) {
+        if (error instanceof DownloadError) { return messages[error.reason]; }
+        throw error;
+    }
 }
 
 function listQueue({ player, messages }: CommandContext): string[] {

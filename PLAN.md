@@ -3,6 +3,7 @@
 ## To validate
 
 - [ ] Chat commands against a real Lagoon.
+- [ ] `!url` with real links.
 - [ ] Against a real Lagoon, from a browser: the bot is heard, sound quality and volume are right.
 - [ ] Track card in a browser: it displays well, and an admin can take the screen share over.
 - [ ] Covers embedded in formats other than mp3 (flac, m4a, ogg, opus).
@@ -20,4 +21,4 @@
 - [ ] More commands: `!prev`, `!restart`, `!seek`, `!remove`, `!clear`, `!shuffle`, `!loop`, `!card`, `!stop`.
 - [ ] Vote to skip; show the next track on the card; web radios.
 - [ ] Pause while the bot is alone in the room.
-- [ ] Other sources: web radio or URLs.
+- [ ] Other sources: web radios, YouTube (opt-in, needs `yt-dlp`).

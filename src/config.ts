@@ -9,6 +9,7 @@ export type Config = {
     shuffle: boolean;
     coverStream: boolean;
     language: Language;
+    linksForAll: boolean;
 };
 
 export function readConfig(env: NodeJS.ProcessEnv): Config {
@@ -21,6 +22,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
         shuffle: env.MUSIC_SHUFFLE === "true",
         coverStream: env.COVER_STREAM !== "false",
         language: readLanguage(env.BOT_LANGUAGE || "en"),
+        linksForAll: env.LINKS_FOR_ALL === "true",
     };
 }
 

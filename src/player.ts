@@ -73,8 +73,12 @@ export class Player {
 
     /** Returns the position in the queue, or nothing when it is full. */
     enqueue(track: string): number | undefined {
-        if (this.requested.length >= MAX_QUEUE) { return undefined; }
+        if (this.isQueueFull) { return undefined; }
         return this.requested.push(track);
+    }
+
+    get isQueueFull(): boolean {
+        return this.requested.length >= MAX_QUEUE;
     }
 
     get queue(): readonly string[] {

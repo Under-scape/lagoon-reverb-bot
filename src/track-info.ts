@@ -1,8 +1,11 @@
 import { execFile } from "node:child_process";
 import { basename, extname } from "node:path";
 import { promisify } from "node:util";
+import { inputArgs } from "./ffmpeg-input";
 
 const run = promisify(execFile);
+// A crafted file must not keep a tool running forever.
+export const TOOL_TIMEOUT_MS = 15_000;
 
 export type TrackInfo = {
     title: string;
@@ -24,8 +27,8 @@ export async function readTrackInfo(path: string): Promise<TrackInfo> {
         "-v", "error",
         "-show_entries", "format=duration:format_tags:stream=codec_type:stream_tags",
         "-of", "json",
-        path,
-    ]);
+        ...inputArgs(path),
+    ], { timeout: TOOL_TIMEOUT_MS });
     return toTrackInfo(path, JSON.parse(stdout));
 }
 

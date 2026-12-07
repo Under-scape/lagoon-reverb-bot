@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { fontFor } from "./fonts";
-import type { TrackInfo } from "./track-info";
+import { inputArgs } from "./ffmpeg-input";
+import { TOOL_TIMEOUT_MS, TrackInfo } from "./track-info";
 
 const run = promisify(execFile);
 
@@ -31,13 +32,13 @@ export async function renderCard(path: string, info: TrackInfo): Promise<Uint8Ar
         const { stdout } = await run("ffmpeg", [
             "-hide_banner", "-loglevel", "error",
             "-f", "lavfi", "-i", `color=${BACKGROUND}:size=${CARD_WIDTH}x${CARD_HEIGHT}`,
-            ...(info.hasPicture ? ["-i", path] : []),
+            ...(info.hasPicture ? inputArgs(path) : []),
             "-filter_complex",
             `${artFilter(info.hasPicture)}[art];[0:v][art]overlay=${ART_X}:${ART_Y}${texts}[card]`,
             "-map", "[card]", "-frames:v", "1",
             "-f", "rawvideo", "-pix_fmt", "yuv420p",
             "pipe:1",
-        ], { encoding: "buffer", maxBuffer: CARD_BYTES * 2 });
+        ], { encoding: "buffer", maxBuffer: CARD_BYTES * 2, timeout: TOOL_TIMEOUT_MS });
         if (stdout.length !== CARD_BYTES) { throw new Error("Unexpected size of the card."); }
         return new Uint8Array(stdout);
     } finally {

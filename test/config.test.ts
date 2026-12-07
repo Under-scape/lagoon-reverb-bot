@@ -14,6 +14,7 @@ test("applies defaults, including for empty variables", () => {
         shuffle: false,
         coverStream: true,
         language: "en",
+        linksForAll: false,
     });
 });
 
