@@ -3,6 +3,7 @@
 ## To validate
 
 - [ ] Chat commands against a real Lagoon.
+- [ ] `!queue [page]` in the room.
 - [ ] `!url` with real links.
 - [ ] Against a real Lagoon, from a browser: the bot is heard, sound quality and volume are right.
 - [ ] Track card in a browser: it displays well, and an admin can take the screen share over.

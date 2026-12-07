@@ -39,7 +39,7 @@ export async function runCommand({ name, argument }: Command, isAdmin: boolean, 
         case "search": return search(argument, context);
         case "play": return play(argument, context);
         case "url": return [await playLink(argument, isAdmin, context)];
-        case "queue": return listQueue(context);
+        case "queue": return listQueue(argument, context);
         case "volume": return [changeVolume(argument, isAdmin, context)];
         default: return [messages.unknown];
     }
@@ -107,14 +107,29 @@ async function playLink(link: string, isAdmin: boolean, context: CommandContext)
     }
 }
 
-function listQueue({ player, messages }: CommandContext): string[] {
-    if (player.queue.length) { return [messages.queue, ...numbered(player.queue)]; }
-    if (player.upcoming.length) { return [messages.upNext, ...numbered(player.upcoming)]; }
-    return [messages.emptyQueue];
+function listQueue(argument: string, { player, messages }: CommandContext): string[] {
+    const queued = player.queue.length > 0;
+    const tracks = queued ? player.queue : player.upcoming;
+    if (tracks.length === 0) { return [messages.emptyQueue]; }
+
+    const pages = Math.ceil(tracks.length / LISTED_TRACKS);
+    const page = parsePage(argument);
+    if (!(page >= 1 && page <= pages)) { return [messages.invalidPage(pages)]; }
+
+    const header = queued ? messages.queue : messages.upNext;
+    const position = pages > 1 ? ` (${page}/${pages})` : "";
+    const start = (page - 1) * LISTED_TRACKS;
+    return [header(position), ...numbered(tracks.slice(start, start + LISTED_TRACKS), start)];
 }
 
-function numbered(tracks: readonly string[]): string[] {
-    const lines = tracks.slice(0, LISTED_TRACKS).map((track, index) => `${index + 1}. ${trackName(track)}`);
+/** The first page without an argument, NaN when it is not a number. */
+function parsePage(argument: string): number {
+    if (!argument) { return 1; }
+    return /^\d+$/.test(argument) ? Number(argument) : NaN;
+}
+
+function numbered(tracks: readonly string[], offset = 0): string[] {
+    const lines = tracks.slice(0, LISTED_TRACKS).map((track, index) => `${offset + index + 1}. ${trackName(track)}`);
     return tracks.length > LISTED_TRACKS ? [...lines, "…"] : lines;
 }
 

@@ -19,7 +19,7 @@ Anyone in the room can send these as messages:
 | `!search <words>` | Find tracks by file or folder name |
 | `!play <words>` | Queue the first track found (20 at most) |
 | `!url <link>` | Queue an MP3 from a link (**admins only** by default) |
-| `!queue` | Queued tracks, or what comes next |
+| `!queue [page]` | Queued tracks, or what comes next, 5 per page |
 | `!volume` | Show the volume |
 | `!volume <0-100>` | Change it until restart (**admins only**) |
 

@@ -77,3 +77,22 @@ test("queues links, for admins unless opened to all", async () => {
     assert.deepEqual(await run("!url https://example.com/song.mp3"), ["Queued #1: song"]);
     assert.equal(player.queue.length, 1);
 });
+
+test("pages through the queue", async () => {
+    const { player, run } = setup();
+    assert.deepEqual(await run("!queue"), ["Nothing queued."]);
+    for (let i = 1; i <= 7; i++) { player.enqueue(`music/${i}.mp3`); }
+
+    assert.deepEqual(await run("!queue"), ["Queue (1/2):", "1. 1", "2. 2", "3. 3", "4. 4", "5. 5"]);
+    assert.deepEqual(await run("!queue 2"), ["Queue (2/2):", "6. 6", "7. 7"]);
+    for (const page of ["0", "3", "-1", "1e0", "two"]) {
+        assert.deepEqual(await run(`!queue ${page}`), ["Pages go from 1 to 2."]);
+    }
+});
+
+test("lists what comes next without page numbers when it fits", async () => {
+    const { player, run } = setup();
+    player.next(tracks);
+
+    assert.deepEqual(await run("!queue"), ["Up next:", "1. Joost - Wachtmuziek", "2. Käärijä - Cha"]);
+});

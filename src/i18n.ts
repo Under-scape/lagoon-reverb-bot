@@ -1,5 +1,5 @@
 const en = {
-    help: "Commands: !help !np !skip !pause !resume !search <words> !play <words> !url <mp3 link> !queue !volume <0-100> (admins)",
+    help: "Commands: !help !np !skip !pause !resume !search <words> !play <words> !url <mp3 link> !queue [page] !volume <0-100> (admins)",
     unknown: "Unknown command, see !help",
     nothingPlaying: "Nothing is playing.",
     nowPlaying: (title: string, time: string) => `Now playing: ${title} (${time})`,
@@ -14,8 +14,9 @@ const en = {
     queued: (title: string, position: number) => `Queued #${position}: ${title}`,
     otherMatches: (count: number) => `${count} other(s) match, add words to be precise.`,
     queueFull: "The queue is full.",
-    queue: "Queue:",
-    upNext: "Up next:",
+    queue: (page: string) => `Queue${page}:`,
+    upNext: (page: string) => `Up next${page}:`,
+    invalidPage: (pages: number) => `Pages go from 1 to ${pages}.`,
     emptyQueue: "Nothing queued.",
     volume: (percent: number) => `Volume: ${percent}%`,
     invalidVolume: "The volume goes from 0 to 100.",
@@ -32,7 +33,7 @@ const en = {
 export type Messages = typeof en;
 
 const fr: Messages = {
-    help: "Commandes : !help !np !skip !pause !resume !search <mots> !play <mots> !url <lien mp3> !queue !volume <0-100> (admins)",
+    help: "Commandes : !help !np !skip !pause !resume !search <mots> !play <mots> !url <lien mp3> !queue [page] !volume <0-100> (admins)",
     unknown: "Commande inconnue, voir !help",
     nothingPlaying: "Rien n'est en cours de lecture.",
     nowPlaying: (title, time) => `En cours : ${title} (${time})`,
@@ -47,8 +48,9 @@ const fr: Messages = {
     queued: (title, position) => `Ajouté en position ${position} : ${title}`,
     otherMatches: (count) => `${count} autre(s) correspondent, précise avec plus de mots.`,
     queueFull: "La file d'attente est pleine.",
-    queue: "File d'attente :",
-    upNext: "À suivre :",
+    queue: (page) => `File d'attente${page} :`,
+    upNext: (page) => `À suivre${page} :`,
+    invalidPage: (pages) => `Les pages vont de 1 à ${pages}.`,
     emptyQueue: "Rien dans la file d'attente.",
     volume: (percent) => `Volume : ${percent} %`,
     invalidVolume: "Le volume va de 0 à 100.",
