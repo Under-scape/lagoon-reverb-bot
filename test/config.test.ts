@@ -13,6 +13,7 @@ test("applies defaults, including for empty variables", () => {
         volume: 0.4,
         shuffle: false,
         coverStream: true,
+        language: "en",
     });
 });
 
@@ -28,4 +29,5 @@ test("rejects missing or invalid values", () => {
     assert.throws(() => readConfig({ LAGOON_ID: "bot" }), /LAGOON_PASSWORD/);
     assert.throws(() => readConfig({ ...account, LAGOON_URL: "ws://localhost" }), /LAGOON_URL/);
     assert.throws(() => readConfig({ ...account, MUSIC_VOLUME: "loud" }), /MUSIC_VOLUME/);
+    assert.throws(() => readConfig({ ...account, BOT_LANGUAGE: "toString" }), /BOT_LANGUAGE/);
 });

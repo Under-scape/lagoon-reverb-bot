@@ -1,0 +1,104 @@
+import type { Messages } from "./i18n";
+import { searchTracks, trackName } from "./library";
+import type { Player } from "./player";
+import { formatTime } from "./progress";
+
+const LISTED_TRACKS = 5;
+
+export type Command = { name: string; argument: string };
+
+export type CommandContext = {
+    player: Player;
+    messages: Messages;
+    musicDir: string;
+    listTracks: () => Promise<string[]>;
+};
+
+export function parseCommand(content: string): Command | undefined {
+    const match = /^!(\S+)\s*(.*)$/s.exec(content.trim());
+    return match ? { name: match[1]!.toLowerCase(), argument: match[2]!.trim() } : undefined;
+}
+
+/** Runs a command and returns the lines to answer. */
+export async function runCommand({ name, argument }: Command, isAdmin: boolean, context: CommandContext): Promise<string[]> {
+    const { player, messages } = context;
+    switch (name) {
+        case "help": return [messages.help];
+        case "np": return [describeCurrent(context)];
+        case "skip": {
+            const title = player.skip();
+            return [title ? messages.skipped(title) : messages.nothingPlaying];
+        }
+        case "pause": return [pause(context)];
+        case "resume": return [resume(context)];
+        case "search": return search(argument, context);
+        case "play": return play(argument, context);
+        case "queue": return listQueue(context);
+        case "volume": return [changeVolume(argument, isAdmin, context)];
+        default: return [messages.unknown];
+    }
+}
+
+function describeCurrent({ player, messages }: CommandContext): string {
+    const current = player.nowPlaying;
+    if (!current) { return messages.nothingPlaying; }
+    const total = current.duration ? ` / ${formatTime(current.duration)}` : "";
+    return messages.nowPlaying(current.title, formatTime(current.elapsed) + total);
+}
+
+function pause({ player, messages }: CommandContext): string {
+    if (!player.nowPlaying) { return messages.nothingPlaying; }
+    if (player.paused) { return messages.alreadyPaused; }
+    player.pause();
+    return messages.paused;
+}
+
+function resume({ player, messages }: CommandContext): string {
+    if (!player.paused) { return messages.notPaused; }
+    player.resume();
+    return messages.resumed;
+}
+
+// Users only ever pick among the listed files: what they type is never used as a path.
+async function findTracks(words: string, { listTracks, musicDir }: CommandContext) {
+    return searchTracks(await listTracks(), musicDir, words);
+}
+
+async function search(words: string, context: CommandContext): Promise<string[]> {
+    const { messages } = context;
+    if (!words) { return [messages.missingWords]; }
+    const found = await findTracks(words, context);
+    if (found.length === 0) { return [messages.noMatch]; }
+    return [messages.matches(found.length), ...numbered(found)];
+}
+
+async function play(words: string, context: CommandContext): Promise<string[]> {
+    const { player, messages } = context;
+    if (!words) { return [messages.missingWords]; }
+    const [track, ...others] = await findTracks(words, context);
+    if (!track) { return [messages.noMatch]; }
+    const position = player.enqueue(track);
+    if (!position) { return [messages.queueFull]; }
+    const queued = messages.queued(trackName(track), position);
+    return others.length ? [queued, messages.otherMatches(others.length)] : [queued];
+}
+
+function listQueue({ player, messages }: CommandContext): string[] {
+    if (player.queue.length) { return [messages.queue, ...numbered(player.queue)]; }
+    if (player.upcoming.length) { return [messages.upNext, ...numbered(player.upcoming)]; }
+    return [messages.emptyQueue];
+}
+
+function numbered(tracks: readonly string[]): string[] {
+    const lines = tracks.slice(0, LISTED_TRACKS).map((track, index) => `${index + 1}. ${trackName(track)}`);
+    return tracks.length > LISTED_TRACKS ? [...lines, "…"] : lines;
+}
+
+function changeVolume(argument: string, isAdmin: boolean, { player, messages }: CommandContext): string {
+    if (!argument) { return messages.volume(Math.round(player.volume * 100)); }
+    if (!isAdmin) { return messages.adminOnly; }
+    const percent = /^\d{1,3}$/.test(argument) ? Number(argument) : NaN;
+    if (!(percent <= 100)) { return messages.invalidVolume; }
+    player.volume = percent / 100;
+    return messages.volume(percent);
+}

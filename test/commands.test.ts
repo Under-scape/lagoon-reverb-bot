@@ -1,0 +1,61 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { CommandContext, parseCommand, runCommand } from "../src/commands";
+import { LANGUAGES } from "../src/i18n";
+import { Player } from "../src/player";
+
+const tracks = ["music/Joost - Luchtballon.mp3", "music/Joost - Wachtmuziek.mp3", "music/album/Käärijä - Cha.mp3"];
+
+function setup() {
+    const context: CommandContext = {
+        player: new Player(0.4, false),
+        messages: LANGUAGES.en,
+        musicDir: "music",
+        listTracks: async () => tracks,
+    };
+    const run = (content: string, isAdmin = false) => runCommand(parseCommand(content)!, isAdmin, context);
+    return { player: context.player, run };
+}
+
+test("recognizes commands only", () => {
+    assert.deepEqual(parseCommand("  !PLAY joost  balloon "), { name: "play", argument: "joost  balloon" });
+    assert.equal(parseCommand("hello !skip"), undefined);
+    assert.equal(parseCommand("!"), undefined);
+});
+
+test("queues the first track matching every word, ignoring accents", async () => {
+    const { player, run } = setup();
+
+    assert.deepEqual(await run("!play kaarija"), ["Queued #1: Käärijä - Cha"]);
+    assert.deepEqual(await run("!play joost"), ["Queued #2: Joost - Luchtballon", "1 other(s) match, add words to be precise."]);
+    assert.deepEqual(await run("!play ../../etc/passwd"), ["No track matches."]);
+    assert.deepEqual(player.queue, [tracks[2], tracks[0]]);
+});
+
+test("describes, pauses, resumes and skips the current track", async () => {
+    const { player, run } = setup();
+    assert.deepEqual(await run("!skip"), ["Nothing is playing."]);
+    const signal = player.start("Song", 125);
+    player.progress(65);
+
+    assert.deepEqual(await run("!np"), ["Now playing: Song (1:05 / 2:05)"]);
+    assert.deepEqual(await run("!pause"), ["Paused."]);
+    assert.deepEqual(await run("!pause"), ["Already paused."]);
+    assert.deepEqual(await run("!resume"), ["Resumed."]);
+    await run("!pause");
+    assert.deepEqual(await run("!skip"), ["Skipped: Song"]);
+    assert.ok(signal.aborted);
+    assert.equal(player.paused, false);
+});
+
+test("lets only admins change the volume, within range", async () => {
+    const { player, run } = setup();
+
+    assert.deepEqual(await run("!volume 80"), ["Only admins can do that."]);
+    for (const value of ["101", "-1", "1e1", "loud"]) {
+        assert.deepEqual(await run(`!volume ${value}`, true), ["The volume goes from 0 to 100."]);
+    }
+    assert.equal(player.volume, 0.4);
+    assert.deepEqual(await run("!volume 80", true), ["Volume: 80%"]);
+    assert.deepEqual(await run("!volume"), ["Volume: 80%"]);
+});

@@ -3,14 +3,18 @@ import { basename } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isAdminToken, login, webSocketUrl } from "./api";
 import { CHUNK_MS, playFile } from "./audio";
-import { Config, readConfig } from "./config";
+import { listenToCommands } from "./chat";
+import { readConfig } from "./config";
 import { renderCard } from "./card";
 import { CoverShare, PublishVideo } from "./cover-share";
-import { listTracks, shuffled } from "./playlist";
+import { LANGUAGES } from "./i18n";
+import { trackName } from "./library";
+import { Player } from "./player";
+import { listTracks } from "./playlist";
 import { createSender } from "./producer";
 import { drawProgress, renderGlyphs } from "./progress";
 import { Signaling } from "./signaling";
-import { readTrackInfo } from "./track-info";
+import { readTrackInfo, TrackInfo } from "./track-info";
 
 const CHUNKS_PER_SECOND = 1000 / CHUNK_MS;
 // Pause before trying again when there is nothing to play, to avoid a busy loop.
@@ -35,7 +39,15 @@ async function main() {
     const covers = config.coverStream ? createCoverShare(jwt, signaling, auth.uuid, sender.publishVideo) : undefined;
     stopOnSignals(signaling, covers);
 
-    await playForever(config, emit, covers);
+    const player = new Player(config.volume, config.shuffle);
+    listenToCommands(signaling, auth.uuid, {
+        player,
+        messages: LANGUAGES[config.language],
+        musicDir: config.musicDir,
+        listTracks: () => listTracks(config.musicDir),
+    });
+
+    await playForever(config.musicDir, player, emit, covers);
 }
 
 function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publishVideo: PublishVideo) {
@@ -47,46 +59,57 @@ function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publi
     return new CoverShare(signaling, uuid, publishVideo);
 }
 
-async function playForever(config: Config, emit: (samples: Int16Array) => void, covers?: CoverShare) {
+type Emit = (samples: Int16Array) => void;
+
+async function playForever(musicDir: string, player: Player, emit: Emit, covers?: CoverShare) {
+    let failures = 0;
     while (true) {
-        // Listed again on each round so that new files are picked up without a restart.
-        const tracks = await listTracks(config.musicDir);
-        let played = 0;
-        for (const track of config.shuffle ? shuffled(tracks) : tracks) {
-            console.log(`player::playing > ${basename(track)}`);
-            try {
-                await playTrack(track, config.volume, emit, covers);
-                played++;
-            } catch (error) {
-                console.error(`player::error > ${basename(track)}:`, (error as Error).message);
-            }
-        }
-        if (played === 0) {
-            console.log(`player::nothing to play in > ${config.musicDir}`);
+        // Listed again for each track so that new files are picked up without a restart.
+        const tracks = await listTracks(musicDir);
+        const track = player.next(tracks);
+        if (!track) {
+            console.log(`player::nothing to play in > ${musicDir}`);
             await sleep(RETRY_DELAY_MS);
+            continue;
+        }
+        console.log(`player::playing > ${basename(track)}`);
+        try {
+            await playTrack(track, player, emit, covers);
+            failures = 0;
+        } catch (error) {
+            console.error(`player::error > ${basename(track)}:`, (error as Error).message);
+            // Every file failing would otherwise make a busy loop.
+            if (++failures >= tracks.length) { await sleep(RETRY_DELAY_MS); }
         }
     }
 }
 
 /** Plays a track while showing its card, if the screen share is free. */
-async function playTrack(track: string, volume: number, emit: (samples: Int16Array) => void, covers?: CoverShare) {
-    const showProgress = covers && await shareCard(track, covers);
+async function playTrack(track: string, player: Player, emit: Emit, covers?: CoverShare) {
+    // A file ffprobe cannot read still gets a name, and ffmpeg reports what is wrong with it.
+    const info = await readTrackInfo(track).catch((): TrackInfo => ({ title: trackName(track), hasPicture: false }));
+    const signal = player.start(info.artist ? `${info.artist} – ${info.title}` : info.title, info.duration);
     let chunks = 0;
     try {
-        await playFile(track, volume, (samples) => {
+        const showProgress = covers && await shareCard(track, info, covers);
+        await playFile(track, (samples) => {
             emit(samples);
             // Counting what was sent keeps the progress in step with the sound.
-            if (++chunks % CHUNKS_PER_SECOND === 0) { showProgress?.(chunks / CHUNKS_PER_SECOND); }
-        });
+            if (++chunks % CHUNKS_PER_SECOND === 0) {
+                player.progress(chunks / CHUNKS_PER_SECOND);
+                showProgress?.(chunks / CHUNKS_PER_SECOND);
+            }
+        }, { signal, volume: () => player.volume, whenResumed: () => player.whenResumed() });
     } finally {
+        // A skip has already closed the track.
+        if (!signal.aborted) { player.end(); }
         await covers?.stop();
     }
 }
 
 /** Returns the function updating the progress on the shared card. */
-async function shareCard(track: string, covers: CoverShare) {
+async function shareCard(track: string, info: TrackInfo, covers: CoverShare) {
     try {
-        const info = await readTrackInfo(track);
         const [card, glyphs] = await Promise.all([renderCard(track, info), renderGlyphs()]);
         const draw = (elapsed: number) => drawProgress(card, glyphs, elapsed, info.duration);
         await covers.start(draw(0));

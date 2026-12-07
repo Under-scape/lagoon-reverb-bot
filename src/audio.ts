@@ -28,32 +28,54 @@ function toSamples(bytes: Buffer): Int16Array {
     return samples;
 }
 
+/** What can change while a track plays. */
+export type PlaybackControls = {
+    signal?: AbortSignal;
+    volume?: () => number;
+    /** Pending while paused. */
+    whenResumed?: () => Promise<void> | undefined;
+};
+
 /** Emits chunks at playback speed. Waiting on the consumer side also throttles ffmpeg. */
-export async function pace(chunks: AsyncIterable<Int16Array>, emit: (samples: Int16Array) => void) {
-    const start = performance.now();
-    let index = 0;
+export async function pace(chunks: AsyncIterable<Int16Array>, emit: (samples: Int16Array) => void, controls: PlaybackControls = {}) {
+    let due = performance.now();
     for await (const chunk of chunks) {
-        // Scheduled from the start time so that timer delays do not add up.
-        const delay = start + index++ * CHUNK_MS - performance.now();
+        const resumed = controls.whenResumed?.();
+        if (resumed) {
+            await resumed;
+            // The time spent paused is not to be caught up.
+            due = performance.now();
+        }
+        // Scheduled from the previous due time so that timer delays do not add up.
+        const delay = due - performance.now();
         if (delay > 0) { await sleep(delay); }
-        emit(chunk);
+        if (controls.signal?.aborted) { return; }
+        emit(withVolume(chunk, controls.volume?.() ?? 1));
+        due += CHUNK_MS;
     }
 }
 
-export async function playFile(path: string, volume: number, emit: (samples: Int16Array) => void) {
+export function withVolume(samples: Int16Array, volume: number): Int16Array {
+    if (volume === 1) { return samples; }
+    return samples.map((sample) => Math.max(-32768, Math.min(32767, sample * volume)));
+}
+
+export async function playFile(path: string, emit: (samples: Int16Array) => void, controls: PlaybackControls = {}) {
+    const { signal } = controls;
+    if (signal?.aborted) { return; }
     const ffmpeg = spawn("ffmpeg", [
         "-hide_banner", "-nostats", "-loglevel", "error",
         "-i", path,
         "-vn",
-        "-filter:a", `volume=${volume}`,
         "-f", "s16le", "-ar", String(SAMPLE_RATE), "-ac", String(CHANNELS),
         "pipe:1",
-    ], { stdio: ["ignore", "pipe", "inherit"] });
+    ], { stdio: ["ignore", "pipe", "inherit"], signal, killSignal: "SIGKILL" });
 
     const exit = new Promise<void>((resolve, reject) => {
-        ffmpeg.on("error", reject);
-        ffmpeg.on("close", (code) => code === 0 ? resolve() : reject(new Error(`ffmpeg exited with code ${code}`)));
+        // A skipped track is not a failure, though it reports as one.
+        ffmpeg.on("error", (error) => { if (!signal?.aborted) { reject(error); } });
+        ffmpeg.on("close", (code) => code === 0 || signal?.aborted ? resolve() : reject(new Error(`ffmpeg exited with code ${code}`)));
     });
 
-    await Promise.all([pace(toChunks(ffmpeg.stdout), emit), exit]);
+    await Promise.all([pace(toChunks(ffmpeg.stdout), emit, controls), exit]);
 }

@@ -6,6 +6,24 @@ It logs in with a regular Lagoon account, then publishes an audio track with
 [mediasoup-client](https://mediasoup.org/), using [`@roamhq/wrtc`](https://github.com/WonderInventions/node-webrtc)
 as the WebRTC implementation. ffmpeg decodes the files. The bot never listens, so it shows as deafened.
 
+## Chat commands
+
+Anyone in the room can send these as messages:
+
+| Command | Action |
+|:--|:--|
+| `!help` | List the commands |
+| `!np` | Current track and time |
+| `!skip` | Next track |
+| `!pause`, `!resume` | Pause and resume |
+| `!search <words>` | Find tracks by file or folder name |
+| `!play <words>` | Queue the first track found (20 at most) |
+| `!queue` | Queued tracks, or what comes next |
+| `!volume` | Show the volume |
+| `!volume <0-100>` | Change it until restart (**admins only**) |
+
+The Lagoon server must support messages. Its web interface may not display them yet.
+
 ## Now playing
 
 On each track, the bot tries to show a card through the room's screen share: the embedded
@@ -49,9 +67,10 @@ The bot takes one of the room's `MAX_CONNECTED` places.
 | `LAGOON_ID` | Login of the bot's account | *(required)* |
 | `LAGOON_PASSWORD` | Password of the bot's account | *(required)* |
 | `MUSIC_DIR` | Folder holding the music | `music` |
-| `MUSIC_VOLUME` | Output volume (`1` is the original level) | `0.4` |
+| `MUSIC_VOLUME` | Output volume at start (`1` is the original level) | `0.4` |
 | `MUSIC_SHUFFLE` | `true` to play in random order | `false` |
 | `COVER_STREAM` | `false` to never use the screen share to show the current track | `true` |
+| `BOT_LANGUAGE` | Language of the chat answers: `en` or `fr` | `en` |
 
 ## Running
 

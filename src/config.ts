@@ -1,3 +1,5 @@
+import { Language, LANGUAGES } from "./i18n";
+
 export type Config = {
     url: string;
     id: string;
@@ -6,6 +8,7 @@ export type Config = {
     volume: number;
     shuffle: boolean;
     coverStream: boolean;
+    language: Language;
 };
 
 export function readConfig(env: NodeJS.ProcessEnv): Config {
@@ -17,6 +20,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
         volume: readVolume(env.MUSIC_VOLUME || "0.4"),
         shuffle: env.MUSIC_SHUFFLE === "true",
         coverStream: env.COVER_STREAM !== "false",
+        language: readLanguage(env.BOT_LANGUAGE || "en"),
     };
 }
 
@@ -38,4 +42,11 @@ function readVolume(value: string): number {
     const volume = Number(value);
     if (!Number.isFinite(volume) || volume < 0) { throw new Error("MUSIC_VOLUME must be a positive number."); }
     return volume;
+}
+
+function readLanguage(value: string): Language {
+    if (!Object.hasOwn(LANGUAGES, value)) {
+        throw new Error(`BOT_LANGUAGE must be one of: ${Object.keys(LANGUAGES).join(", ")}.`);
+    }
+    return value as Language;
 }

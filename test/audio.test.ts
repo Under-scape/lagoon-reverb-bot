@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHUNK_BYTES, pace, toChunks } from "../src/audio";
+import { CHUNK_BYTES, pace, toChunks, withVolume } from "../src/audio";
 
 async function* from<T>(...items: T[]) { yield* items; }
 
@@ -23,4 +23,26 @@ test("emits chunks at playback speed", async () => {
 
     assert.equal(emitted, 6);
     assert.ok(performance.now() - start >= 45);
+});
+
+test("applies the volume without overflowing", () => {
+    assert.deepEqual([...withVolume(Int16Array.of(1000, -1000, 30000), 2)], [2000, -2000, 32767]);
+});
+
+test("holds while paused and stops when skipped", async () => {
+    const controller = new AbortController();
+    const pause = Promise.withResolvers<void>();
+    let paused: Promise<void> | undefined = pause.promise;
+    let emitted = 0;
+    const done = pace(from(...Array.from({ length: 5 }, () => new Int16Array(1))), () => {
+        if (++emitted === 2) { controller.abort(); }
+    }, { signal: controller.signal, whenResumed: () => paused });
+
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(emitted, 0);
+    paused = undefined;
+    pause.resolve();
+    await done;
+
+    assert.equal(emitted, 2);
 });
