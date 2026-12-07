@@ -67,3 +67,7 @@ npm start
 npm test
 npm run typecheck
 ```
+
+## License
+
+[MIT](LICENSE)
