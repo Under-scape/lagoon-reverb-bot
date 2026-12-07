@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { fontFor } from "./fonts";
 import type { TrackInfo } from "./track-info";
 
 const run = promisify(execFile);
@@ -53,12 +54,6 @@ function artFilter(hasPicture: boolean): string {
         "drawtext=font=Sans:text=♫:fontsize=240:fontcolor=0x64748b:x=(w-tw)/2:y=(h-th)/2";
 }
 
-// The font option of ffmpeg ignores the style, so the file is looked up here.
-async function findFont(pattern: string): Promise<string> {
-    const { stdout } = await run("fc-match", ["--format=%{file}", pattern]);
-    return stdout;
-}
-
 // Text goes through files, so that nothing in a tag can be read as part of the filter.
 async function drawTexts(directory: string, lines: Line[]): Promise<string> {
     let y = ART_Y + 20;
@@ -66,7 +61,7 @@ async function drawTexts(directory: string, lines: Line[]): Promise<string> {
     for (const [index, line] of lines.entries()) {
         const file = join(directory, `${index}.txt`);
         await writeFile(file, line.text);
-        const font = await findFont(line.bold ? "Sans:style=Bold" : "Sans");
+        const font = await fontFor(line.text, line.bold);
         filters += `,drawtext=fontfile='${font}':textfile=${file}:expansion=none:` +
             `fontsize=${line.size}:fontcolor=${line.color}:x=${TEXT_X}:y=${y}`;
         y += Math.round(line.size * 1.5);
@@ -80,9 +75,9 @@ export function toLines({ title, artist, album }: TrackInfo): Line[] {
 
     // Widths are in characters, estimated from the font size to fit TEXT_WIDTH.
     return [
-        ...lines(title, 20, 3, { size: 44, bold: true, color: "white" }),
-        ...lines(artist, 28, 2, { size: 34, bold: false, color: "0xcbd5e1" }),
-        ...lines(album, 36, 1, { size: 26, bold: false, color: "0x94a3b8" }),
+        ...lines(title, 19, 3, { size: 44, bold: true, color: "white" }),
+        ...lines(artist, 26, 2, { size: 34, bold: false, color: "0xcbd5e1" }),
+        ...lines(album, 33, 1, { size: 26, bold: false, color: "0x94a3b8" }),
     ];
 }
 

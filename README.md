@@ -88,4 +88,5 @@ npm run typecheck
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The card uses the [Sora](https://github.com/sora-xor/sora-font) font, under the
+[SIL Open Font License](assets/fonts/OFL.txt).
