@@ -1,0 +1,39 @@
+export type Config = {
+    url: string;
+    id: string;
+    password: string;
+    musicDir: string;
+    volume: number;
+    shuffle: boolean;
+};
+
+export function readConfig(env: NodeJS.ProcessEnv): Config {
+    return {
+        url: readUrl(env.LAGOON_URL || "http://localhost:3030"),
+        id: readRequired(env, "LAGOON_ID"),
+        password: readRequired(env, "LAGOON_PASSWORD"),
+        musicDir: env.MUSIC_DIR || "music",
+        volume: readVolume(env.MUSIC_VOLUME || "0.4"),
+        shuffle: env.MUSIC_SHUFFLE === "true",
+    };
+}
+
+function readRequired(env: NodeJS.ProcessEnv, name: string): string {
+    const value = env[name];
+    if (!value) { throw new Error(`${name} is required.`); }
+    return value;
+}
+
+function readUrl(value: string): string {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+        throw new Error("LAGOON_URL must start with http:// or https://.");
+    }
+    return url.origin;
+}
+
+function readVolume(value: string): number {
+    const volume = Number(value);
+    if (!Number.isFinite(volume) || volume < 0) { throw new Error("MUSIC_VOLUME must be a positive number."); }
+    return volume;
+}

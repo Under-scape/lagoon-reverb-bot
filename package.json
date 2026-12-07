@@ -1,0 +1,21 @@
+{
+  "name": "lagoon-reverb-bot",
+  "version": "0.1.0",
+  "description": "A bot for playing music on lagoon.",
+  "type": "module",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "dependencies": {
+    "@roamhq/wrtc": "^0.10.0",
+    "mediasoup-client": "^3.26.0"
+  }
+}

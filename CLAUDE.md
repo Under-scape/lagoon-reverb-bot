@@ -1,0 +1,74 @@
+# CLAUDE.md
+
+## Working rules
+### Meta
+
+- These rules apply to all projects. In every project, always copy them into the current project's `CLAUDE.md` ("Working rules" section), then add the project-specific rules (stack, commands, architecture). If the project's `CLAUDE.md` does not exist, create it.
+
+### Git
+
+- `develop` is the main development branch; `main` is for production only.
+- One task at a time, on a dedicated branch created from `develop` (`feat/<topic>`, `fix/<topic>`, `chore/<topic>`). Never commit directly to `develop` or `main`.
+- Once a task is validated: **squash** merge into `develop` (one commit per task), then delete the branch locally and on the remote.
+- Commits follow Conventional Commits (`feat:`, `fix:`, `refactor:`…).
+
+### Process
+
+1. The user gives a task; I create the branch and develop it with tests.
+2. The user tests and gives feedback, which I apply on the same branch.
+3. Never merge or delete the branch before explicit validation from the user.
+
+### Release
+
+- **Fast-forward** merge of `develop` into `main` (`git merge --ff-only develop`), then a semver tag `vX.Y.Z` on that `main` commit. A tag never points to `develop`.
+- Update the project version (`package.json` + `package-lock.json`, `Cargo.toml`…) to match the tag (`X.Y.Z` without `v`).
+- Strict semver: `PATCH` for fixes, `MINOR` for backward-compatible features, `MAJOR` for breaking changes.
+- Never push, tag or merge without an explicit request from the user.
+
+### Quality
+
+- Add tests with new code; update existing ones when behavior changes.
+- Run the project checks before considering a task done.
+- Readable code: small functions, explicit names, no clever tricks; comment the "why", not the "what".
+- Validate all user input on the server side.
+- No new dependency unless necessary.
+
+### Behavior
+
+- Do not hesitate to push back if a request looks risky or inconsistent with the architecture: say so and propose an alternative instead of blindly complying.
+- For visual work, do not set up anything complex (headless browsers, system libs): reason from the code, then ask for a screenshot or a validation.
+- Keep a `PLAN.md` up to date (what remains to be done, with enough context to resume): tick/remove what is done, add new tasks.
+
+### Language
+
+- Everything written in the repository is in English: technical identifiers, code comments, commit messages, `CLAUDE.md`, `PLAN.md`, READMEs, plans and any other docs.
+- Text displayed to the application's end users is in the user's current language (i18n, no hard-coded language).
+- Conversation with the user is in the user's native language.
+
+## Project
+
+A music bot for [Lagoon](https://github.com/thedrewen/lagoon), checked out at `../lagoon-concept-app`. Node.js 22, TypeScript run by `tsx` (no build step), ffmpeg, `mediasoup-client` on top of `@roamhq/wrtc`.
+
+`README.md` documents the environment variables (template: `.env.dist`). Keep both in sync.
+
+## Commands
+
+```bash
+npm install
+npm start
+npm test            # node:test through tsx, files in test/
+npm run typecheck
+./run.sh            # rebuild the Docker image and (re)start the bot
+```
+
+The Docker image only holds ffmpeg: the project is bind-mounted on `/app`, so `node_modules` must exist.
+
+## Architecture
+
+`main.ts`: HTTP login (`api.ts`) → WebSocket (`signaling.ts`) → `auth` → send transport (`producer.ts`) → playback loop (`playlist.ts`, `audio.ts`).
+
+- The protocol is defined by Lagoon's `server/src/ws/body.rs`. The server closes the connection on invalid requests, and after 30 s of silence.
+- `@roamhq/wrtc` provides the WebRTC globals; the mediasoup handler is forced to `Chrome111`.
+- ffmpeg outputs 48 kHz stereo PCM, fed to `RTCAudioSource` in exact 10 ms chunks paced by `audio.ts`.
+- There is no reconnection logic: the process exits and Docker restarts it.
+- Logs use the `scope::event > detail` format. Never log the password or the token.
