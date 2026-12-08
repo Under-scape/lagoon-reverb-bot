@@ -27,11 +27,12 @@ The others are for **admins only**:
 | `!pause`, `!resume` | Pause and resume |
 | `!volume <0-100>` | Change the volume until restart |
 | `!play <words>` | Queue the first track found (20 at most) |
-| `!url <link>` | Queue an MP3 from a link, deleted once played |
-| `!download <link>` | Save an MP3 from a link into the music folder |
+| `!url <link>` | Queue a track from a link, deleted once played |
+| `!download <link>` | Save a track from a link into the music folder |
 
 Links must be `http` or `https` on the default port, lead to a public address (redirections
-included) and give an MP3 of 50 MB at most, within a minute.
+included) and give an audio file of 50 MB at most, within a minute. The formats are those of
+the music folder (see Setup), recognized from the content of the file, not from the link.
 
 `!download` names the file after the link and never replaces an existing track. The track joins the
 loop at its next round, and `!play` finds it right away. There is no command to delete it.
@@ -72,7 +73,7 @@ locked for non-admins until Lagoon restarts or an admin starts and stops a share
    ```
 
 2. Copy `.env.dist` to `.env` and fill it in.
-3. Put audio files in `music/` (mp3, ogg, opus, flac, wav, m4a, aac; subfolders allowed).
+3. Put audio files in `music/` (mp3, ogg, opus, webm, flac, wav, m4a, aac; subfolders allowed).
 
 The bot takes one of the room's `MAX_CONNECTED` places.
 

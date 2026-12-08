@@ -1,20 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { lookup } from "node:dns";
 import { constants, createWriteStream } from "node:fs";
-import { copyFile, mkdir, open, rm } from "node:fs/promises";
+import { copyFile, mkdir, rename, rm } from "node:fs/promises";
 import { IncomingMessage, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, LookupFunction } from "node:net";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { isPublicAddress } from "./address";
-import { DOWNLOAD_EXTENSION } from "./ffmpeg-input";
+import { detectExtension } from "./audio-format";
+import { AUDIO_EXTENSIONS } from "./ffmpeg-input";
 import { readTrackInfo } from "./track-info";
 
 const MAX_REDIRECTS = 3;
+// A file still being received, whose format is not known yet.
+const PARTIAL_EXTENSION = ".download";
 
-export type DownloadFailure = "invalidLink" | "forbiddenLink" | "tooLarge" | "notMp3" | "downloadFailed" | "busy" | "alreadyExists" | "saveFailed";
+export type DownloadFailure = "invalidLink" | "forbiddenLink" | "tooLarge" | "unsupportedFormat" | "downloadFailed" | "busy" | "alreadyExists" | "saveFailed";
 
 export class DownloadError extends Error {
     constructor(public reason: DownloadFailure) {
@@ -39,11 +42,11 @@ const RULES: DownloadRules = {
     timeoutMs: 60_000,
     verify: async (path) => {
         const info = await readTrackInfo(path);
-        if (!info.duration) { throw new DownloadError("notMp3"); }
+        if (!info.duration) { throw new DownloadError("unsupportedFormat"); }
     },
 };
 
-/** The MP3 files fetched from links, kept in a temporary folder until discarded. */
+/** The audio files fetched from links, kept in a temporary folder until discarded. */
 export class Downloads {
 
     private busy = false;
@@ -79,12 +82,16 @@ export class Downloads {
 
     private async download(url: URL): Promise<string> {
         const folder = join(this.directory, randomUUID());
-        const path = join(folder, `${fileName(url)}${DOWNLOAD_EXTENSION}`);
+        const name = fileName(url);
+        const partial = join(folder, `${name}${PARTIAL_EXTENSION}`);
         try {
             const response = await this.get(url, AbortSignal.timeout(this.rules.timeoutMs));
             await mkdir(folder, { recursive: true });
-            await pipeline(response, limitSize(this.rules.maxBytes), createWriteStream(path));
-            await checkMp3Header(path);
+            await pipeline(response, limitSize(this.rules.maxBytes), createWriteStream(partial));
+            const extension = await detectExtension(partial);
+            if (!extension) { throw new DownloadError("unsupportedFormat"); }
+            const path = join(folder, `${name}${extension}`);
+            await rename(partial, path);
             await this.rules.verify(path);
             return path;
         } catch (error) {
@@ -140,7 +147,7 @@ export class Downloads {
 
 /** Copies a downloaded file into the library, never replacing a track. */
 export async function saveTrack(path: string, directory: string): Promise<string> {
-    const target = join(directory, `${basename(path, DOWNLOAD_EXTENSION)}.mp3`);
+    const target = join(directory, basename(path));
     try {
         await copyFile(path, target, constants.COPYFILE_EXCL);
         return target;
@@ -166,7 +173,9 @@ function parseUrl(link: string): URL {
 export function fileName(url: URL): string {
     let last = url.pathname.split("/").at(-1) ?? "";
     try { last = decodeURIComponent(last); } catch { /* Kept as written. */ }
-    const name = last.replace(/\.mp3$/i, "").replace(/[^\p{L}\p{N} _()'-]+/gu, " ").trim().slice(0, 60);
+    const extension = extname(last);
+    if (AUDIO_EXTENSIONS.has(extension.toLowerCase())) { last = last.slice(0, -extension.length); }
+    const name = last.replace(/[^\p{L}\p{N} _()'-]+/gu, " ").trim().slice(0, 60);
     return name || "link";
 }
 
@@ -178,16 +187,4 @@ function limitSize(maxBytes: number): Transform {
             callback(size > maxBytes ? new DownloadError("tooLarge") : null, chunk);
         },
     });
-}
-
-// An MP3 starts with an ID3 tag or directly with an audio frame.
-async function checkMp3Header(path: string) {
-    const file = await open(path);
-    try {
-        const { buffer } = await file.read(Buffer.alloc(3), 0, 3, 0);
-        const isFrame = buffer[0] === 0xff && (buffer[1]! & 0xe0) === 0xe0;
-        if (buffer.toString("latin1") !== "ID3" && !isFrame) { throw new DownloadError("notMp3"); }
-    } finally {
-        await file.close();
-    }
 }

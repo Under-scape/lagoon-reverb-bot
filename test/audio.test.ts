@@ -52,6 +52,6 @@ test("normalizes the loudness only when asked to", () => {
     assert.ok(!decodeArgs("song.mp3", false).includes("-af"));
 });
 
-test("still forces the format of downloaded files", () => {
-    assert.ok(decodeArgs("song.download", true).join(" ").includes("-f mp3 -i song.download"));
+test("decodes with the format of the track forced", () => {
+    assert.ok(decodeArgs("song.webm", true).join(" ").includes("-f matroska -i song.webm"));
 });

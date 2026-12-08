@@ -78,6 +78,6 @@ Chat commands: `chat.ts` (messages) → `commands.ts` → `player.ts` (queue, pa
 - The share is kept open across tracks: only the picture changes (`CoverShare.show`). It is released on shutdown or when there is nothing to show.
 - Lagoon disconnects whoever sends a message of 255 bytes or more, and echoes messages to their sender.
 - Chat input is untrusted: it selects among listed files and is never used as a path. Admin rights come from the server's `author_is_admin`: every command but the informational ones is for admins only (`ADMIN_COMMANDS` in `commands.ts`).
-- `!url` and `!download` (`download.ts`) must never reach private addresses: check every redirect and the address actually connected to. Downloaded files end in `.download`, or `.mp3` once saved in the library: both are always opened as MP3 (`ffmpeg-input.ts`): use `inputArgs` for any ffmpeg input.
+- `!url` and `!download` (`download.ts`) must never reach private addresses: check every redirect and the address actually connected to. A download is named after its content (`audio-format.ts`). Every track is opened with the format of its extension forced (`ffmpeg-input.ts`): use `inputArgs` for any ffmpeg input.
 - There is no reconnection logic: the process exits and Docker restarts it.
 - Logs use the `scope::event > detail` format. Never log the password or the token.

@@ -1,7 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
-
-const AUDIO_EXTENSIONS = new Set([".mp3", ".ogg", ".opus", ".flac", ".wav", ".m4a", ".aac"]);
+import { AUDIO_EXTENSIONS } from "./ffmpeg-input";
 
 export async function listTracks(directory: string): Promise<string[]> {
     const entries = await readdir(directory, { withFileTypes: true, recursive: true });

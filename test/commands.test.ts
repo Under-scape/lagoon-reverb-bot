@@ -14,8 +14,8 @@ function setup() {
         musicDir: "music",
         listTracks: async () => tracks,
         fetchLink: async (link) => {
-            if (link.includes("page")) { throw new DownloadError("notMp3"); }
-            return "/tmp/links/id/song.download";
+            if (link.includes("page")) { throw new DownloadError("unsupportedFormat"); }
+            return "/tmp/links/id/song.mp3";
         },
         discard: async () => {},
         saveTrack: async () => "music/song.mp3",
@@ -92,7 +92,7 @@ test("queues links", async () => {
     const { player, run } = setup();
 
     assert.deepEqual(await run("!url", true), ["Add a link, e.g. !url https://example.com/song.mp3"]);
-    assert.deepEqual(await run("!url https://example.com/page", true), ["The link does not lead to an MP3 file."]);
+    assert.deepEqual(await run("!url https://example.com/page", true), ["The link does not lead to a supported audio file."]);
     assert.deepEqual(await run("!url https://example.com/song.mp3", true), ["Queued #1: song"]);
     assert.equal(player.queue.length, 1);
 });

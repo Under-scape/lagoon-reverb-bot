@@ -7,7 +7,8 @@
 - [ ] Chat commands against a real Lagoon.
 - [ ] `!queue [page]` in the room.
 - [ ] `!list [page]` in the room, with the real library.
-- [ ] `!url` with real links.
+- [ ] `!url` with real links, including ogg, webm and m4a.
+- [ ] Every track of the real library still plays now that its format is forced from its extension.
 - [ ] `!download` through `./run.sh`: the file lands in `music/`.
 - [ ] Admin-only commands and both `!help` answers with an admin and a regular account.
 - [ ] Against a real Lagoon, from a browser: the bot is heard, sound quality and volume are right.

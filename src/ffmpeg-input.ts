@@ -1,13 +1,24 @@
 import { extname } from "node:path";
 
-export const DOWNLOAD_EXTENSION = ".download";
+// The ffmpeg format opening each kind of track the bot accepts.
+const FORMATS: Record<string, string> = {
+    ".mp3": "mp3",
+    ".ogg": "ogg",
+    ".opus": "ogg",
+    ".webm": "matroska",
+    ".m4a": "mov",
+    ".aac": "aac",
+    ".flac": "flac",
+    ".wav": "wav",
+};
 
-const MP3_EXTENSIONS = new Set([".mp3", DOWNLOAD_EXTENSION]);
+export const AUDIO_EXTENSIONS: ReadonlySet<string> = new Set(Object.keys(FORMATS));
 
 /** The ffmpeg and ffprobe options opening a track. */
 export function inputArgs(path: string): string[] {
-    // MP3 files may come from links, even those of the library: forcing the format keeps ffmpeg
-    // from reading one as a playlist pointing to other files or addresses.
-    const format = MP3_EXTENSIONS.has(extname(path).toLowerCase()) ? ["-f", "mp3"] : [];
-    return [...format, "-i", path];
+    // Files may come from links, even those of the library: forcing the format keeps ffmpeg from
+    // reading one as a playlist, and only allowing files keeps it away from the network.
+    const format = FORMATS[extname(path).toLowerCase()];
+    if (!format) { throw new Error(`Unsupported file: ${path}`); }
+    return ["-protocol_whitelist", "file", "-f", format, "-i", path];
 }
