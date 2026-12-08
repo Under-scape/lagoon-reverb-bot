@@ -76,6 +76,7 @@ The bot takes one of the room's `MAX_CONNECTED` places.
 | `MUSIC_DIR` | Folder holding the music | `music` |
 | `MUSIC_VOLUME` | Output volume at start (`1` is the original level) | `0.4` |
 | `MUSIC_SHUFFLE` | `true` to play in random order | `false` |
+| `MUSIC_NORMALIZE` | `false` to keep the original loudness of each track | `true` |
 | `COVER_STREAM` | `false` to never use the screen share to show the current track | `true` |
 | `BOT_LANGUAGE` | Language of the chat answers: `en` or `fr` | `en` |
 | `LINKS_FOR_ALL` | `true` to let everyone use `!url`, not only admins | `false` |

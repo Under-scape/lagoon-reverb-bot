@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { isAdminToken, login, webSocketUrl } from "./api";
 import { CHUNK_MS, playFile } from "./audio";
 import { listenToCommands } from "./chat";
-import { readConfig } from "./config";
+import { Config, readConfig } from "./config";
 import { renderCard } from "./card";
 import { CoverShare, PublishVideo } from "./cover-share";
 import { Downloads } from "./download";
@@ -54,7 +54,7 @@ async function main() {
         listTracks: () => listTracks(config.musicDir),
     });
 
-    await playForever(config.musicDir, player, emit, (track) => downloads.discard(track), covers);
+    await playForever(config, player, emit, (track) => downloads.discard(track), covers);
 }
 
 function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publishVideo: PublishVideo) {
@@ -68,7 +68,7 @@ function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publi
 
 type Emit = (samples: Int16Array) => void;
 
-async function playForever(musicDir: string, player: Player, emit: Emit, discard: (track: string) => Promise<void>, covers?: CoverShare) {
+async function playForever({ musicDir, normalize }: Config, player: Player, emit: Emit, discard: (track: string) => Promise<void>, covers?: CoverShare) {
     let failures = 0;
     while (true) {
         // Listed again for each track so that new files are picked up without a restart.
@@ -82,7 +82,7 @@ async function playForever(musicDir: string, player: Player, emit: Emit, discard
         }
         console.log(`player::playing > ${basename(track)}`);
         try {
-            await playTrack(track, player, emit, covers);
+            await playTrack(track, player, emit, normalize, covers);
             failures = 0;
         } catch (error) {
             console.error(`player::error > ${basename(track)}:`, (error as Error).message);
@@ -95,7 +95,7 @@ async function playForever(musicDir: string, player: Player, emit: Emit, discard
 }
 
 /** Plays a track while showing its card, if the screen share is free. The share stays open after it. */
-async function playTrack(track: string, player: Player, emit: Emit, covers?: CoverShare) {
+async function playTrack(track: string, player: Player, emit: Emit, normalize: boolean, covers?: CoverShare) {
     // A file ffprobe cannot read still gets a name, and ffmpeg reports what is wrong with it.
     const info = await readTrackInfo(track).catch((): TrackInfo => ({ title: trackName(track), hasPicture: false }));
     const signal = player.start(info.artist ? `${info.artist} – ${info.title}` : info.title, info.duration);
@@ -109,7 +109,7 @@ async function playTrack(track: string, player: Player, emit: Emit, covers?: Cov
                 player.progress(chunks / CHUNKS_PER_SECOND);
                 showProgress?.(chunks / CHUNKS_PER_SECOND);
             }
-        }, { signal, volume: () => player.volume, whenResumed: () => player.whenResumed() });
+        }, { signal, volume: () => player.volume, whenResumed: () => player.whenResumed() }, normalize);
     } finally {
         // A skip has already closed the track.
         if (!signal.aborted) { player.end(); }

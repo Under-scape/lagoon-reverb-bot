@@ -61,16 +61,26 @@ export function withVolume(samples: Int16Array, volume: number): Int16Array {
     return samples.map((sample) => Math.max(-32768, Math.min(32767, sample * volume)));
 }
 
-export async function playFile(path: string, emit: (samples: Int16Array) => void, controls: PlaybackControls = {}) {
-    const { signal } = controls;
-    if (signal?.aborted) { return; }
-    const ffmpeg = spawn("ffmpeg", [
+// Streaming broadcast level: tracks mastered very differently end up about as loud.
+const LOUDNESS_FILTER = "loudnorm=I=-16:TP=-1.5:LRA=11";
+
+/** The ffmpeg options turning a track into PCM on its standard output. */
+export function decodeArgs(path: string, normalize: boolean): string[] {
+    return [
         "-hide_banner", "-nostats", "-loglevel", "error",
         ...inputArgs(path),
         "-vn",
+        ...(normalize ? ["-af", LOUDNESS_FILTER] : []),
+        // Also brings back the rate, which loudnorm raises to work.
         "-f", "s16le", "-ar", String(SAMPLE_RATE), "-ac", String(CHANNELS),
         "pipe:1",
-    ], { stdio: ["ignore", "pipe", "inherit"], signal, killSignal: "SIGKILL" });
+    ];
+}
+
+export async function playFile(path: string, emit: (samples: Int16Array) => void, controls: PlaybackControls = {}, normalize = true) {
+    const { signal } = controls;
+    if (signal?.aborted) { return; }
+    const ffmpeg = spawn("ffmpeg", decodeArgs(path, normalize), { stdio: ["ignore", "pipe", "inherit"], signal, killSignal: "SIGKILL" });
 
     const exit = new Promise<void>((resolve, reject) => {
         // A skipped track is not a failure, though it reports as one.

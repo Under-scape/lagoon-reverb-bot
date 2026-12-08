@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHUNK_BYTES, pace, toChunks, withVolume } from "../src/audio";
+import { CHUNK_BYTES, decodeArgs, pace, toChunks, withVolume } from "../src/audio";
 
 async function* from<T>(...items: T[]) { yield* items; }
 
@@ -45,4 +45,13 @@ test("holds while paused and stops when skipped", async () => {
     await done;
 
     assert.equal(emitted, 2);
+});
+
+test("normalizes the loudness only when asked to", () => {
+    assert.ok(decodeArgs("song.mp3", true).join(" ").includes("-af loudnorm="));
+    assert.ok(!decodeArgs("song.mp3", false).includes("-af"));
+});
+
+test("still forces the format of downloaded files", () => {
+    assert.ok(decodeArgs("song.download", true).join(" ").includes("-f mp3 -i song.download"));
 });

@@ -17,8 +17,17 @@
       share for non-admins.
 - [ ] The `screen_share` `STOP` request does not check that the sender owns the share.
 
+## Next
+
+One branch each, in this order.
+
+- [ ] `!play <number>` to pick a result of the last `!search`.
+- [ ] `!folder <name>` to queue a whole folder or album, within the queue limit.
+
 ## Ideas
 
+- [ ] Fade at the end of tracks and on `!skip`; `!playnext` (admin); `!history`; `!sleep <minutes>`.
+- [ ] Card: background colors taken from the cover; show that playback is paused.
 - [ ] More commands: `!prev`, `!restart`, `!seek`, `!remove`, `!clear`, `!shuffle`, `!loop`, `!card`, `!stop`.
 - [ ] Vote to skip; show the next track on the card; web radios.
 - [ ] Pause while the bot is alone in the room.

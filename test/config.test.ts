@@ -12,6 +12,7 @@ test("applies defaults, including for empty variables", () => {
         musicDir: "music",
         volume: 0.4,
         shuffle: false,
+        normalize: true,
         coverStream: true,
         language: "en",
         linksForAll: false,
@@ -24,6 +25,10 @@ test("keeps only the origin of the URL", () => {
 
 test("lets cover streaming be turned off", () => {
     assert.equal(readConfig({ ...account, COVER_STREAM: "false" }).coverStream, false);
+});
+
+test("lets loudness normalization be turned off", () => {
+    assert.equal(readConfig({ ...account, MUSIC_NORMALIZE: "false" }).normalize, false);
 });
 
 test("rejects missing or invalid values", () => {
