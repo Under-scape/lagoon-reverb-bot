@@ -88,3 +88,24 @@ test("asks again after a takeover", async () => {
     assert.equal(openVideos(), 1);
     assert.deepEqual(requests, ["START", "START"]);
 });
+
+test("shares again after someone else ended its share", async () => {
+    const { share, requests, openVideos, receive } = setup();
+    await share.show(frame);
+
+    receive({ status: "STOP", client_uuid: "admin" });
+    // The release is not awaited by the listener; the next track comes much later.
+    await new Promise(setImmediate);
+    await share.show(frame);
+
+    assert.equal(openVideos(), 1);
+    assert.deepEqual(requests, ["START", "STOP", "START"]);
+});
+
+test("ignores the end of a share it does not hold", async () => {
+    const { requests, receive } = setup();
+
+    receive({ status: "STOP", client_uuid: "admin" });
+
+    assert.deepEqual(requests, []);
+});

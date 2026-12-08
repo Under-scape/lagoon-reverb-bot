@@ -15,8 +15,13 @@ export class CoverShare {
 
     constructor(private signaling: Signaling, private ownUuid: string, private publishVideo: PublishVideo) {
         signaling.on("screen_share", ({ status, client_uuid }) => {
-            // The only sign of a takeover: someone else is now sharing.
-            if (status === "START" && client_uuid !== this.ownUuid) { this.lose(); }
+            if (client_uuid === this.ownUuid) { return; }
+            // A takeover: someone else is now sharing.
+            if (status === "START") { this.lose(); }
+            // Someone ended the share without sharing anything, e.g. an admin who cancelled the
+            // browser's picker. Our STOP also makes the server forget our video, without which it
+            // would disconnect us on the next one.
+            if (status === "STOP" && this.owned) { void this.stop(); }
         });
     }
 

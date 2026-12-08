@@ -2,6 +2,8 @@
 
 ## To validate
 
+- [ ] Card comes back at the next track after an admin cancels the screen picker.
+      Not confirmed to be why no stream was seen on 2026-12-08.
 - [ ] Chat commands against a real Lagoon.
 - [ ] `!queue [page]` in the room.
 - [ ] `!url` with real links.

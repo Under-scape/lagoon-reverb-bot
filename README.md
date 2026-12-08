@@ -47,7 +47,7 @@ title), and the progress.
 - the share stays open from one track to the next, so non-admins cannot share while the bot plays;
 - if someone else is already sharing, the server refuses and only the music plays;
 - an admin can take the screen share over at any time; the bot leaves it to them, and asks again
-  on the next track.
+  on the next track. It also asks again if their share ends without ever showing anything.
 
 Set `COVER_STREAM=false` to turn this off.
 
