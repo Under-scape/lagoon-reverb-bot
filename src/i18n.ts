@@ -1,5 +1,23 @@
 const en = {
-    help: "Commands: !help !np !skip !pause !resume !search <words> !play <words> !url <mp3 link> !queue [page] !volume <0-100> (admins)",
+    // One block per topic: a block is never split between two messages.
+    help: [
+        [
+            "🎵 Playback",
+            "!np · current track",
+            "!skip · next track",
+            "!pause / !resume",
+            "!volume · show it",
+            "!volume <0-100> · set it (admins)",
+        ].join("\n"),
+        [
+            "📋 Tracks",
+            "!search <words> · find",
+            "!play <words> · queue",
+            "!url <mp3 link> · queue a link",
+            "!queue [page] · what's next",
+            "!help · this list",
+        ].join("\n"),
+    ],
     unknown: "Unknown command, see !help",
     nothingPlaying: "Nothing is playing.",
     nowPlaying: (title: string, time: string) => `Now playing: ${title} (${time})`,
@@ -33,7 +51,24 @@ const en = {
 export type Messages = typeof en;
 
 const fr: Messages = {
-    help: "Commandes : !help !np !skip !pause !resume !search <mots> !play <mots> !url <lien mp3> !queue [page] !volume <0-100> (admins)",
+    help: [
+        [
+            "🎵 Lecture",
+            "!np · morceau en cours",
+            "!skip · morceau suivant",
+            "!pause / !resume · pause, reprise",
+            "!volume · voir le volume",
+            "!volume <0-100> · le régler (admins)",
+        ].join("\n"),
+        [
+            "📋 Morceaux",
+            "!search <mots> · chercher",
+            "!play <mots> · mettre en file",
+            "!url <lien mp3> · ajouter un lien",
+            "!queue [page] · la suite",
+            "!help · cette liste",
+        ].join("\n"),
+    ],
     unknown: "Commande inconnue, voir !help",
     nothingPlaying: "Rien n'est en cours de lecture.",
     nowPlaying: (title, time) => `En cours : ${title} (${time})`,

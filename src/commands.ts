@@ -28,7 +28,7 @@ export function parseCommand(content: string): Command | undefined {
 export async function runCommand({ name, argument }: Command, isAdmin: boolean, context: CommandContext): Promise<string[]> {
     const { player, messages } = context;
     switch (name) {
-        case "help": return [messages.help];
+        case "help": return messages.help;
         case "np": return [describeCurrent(context)];
         case "skip": {
             const title = player.skip();

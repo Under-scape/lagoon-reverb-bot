@@ -28,3 +28,14 @@ test("answers others but never itself", async () => {
 
     assert.deepEqual(sent, ["Rien n'est en cours de lecture."]);
 });
+
+test("sends each help topic whole, in every language", () => {
+    for (const { help } of Object.values(LANGUAGES)) {
+        // Nothing truncated nor split: the messages are the topics, possibly grouped.
+        assert.equal(toMessages(help).join("\n"), help.join("\n"));
+        assert.ok(help.every((topic) => Buffer.byteLength(topic) <= MAX_MESSAGE_BYTES));
+        for (const command of ["help", "np", "skip", "pause", "resume", "search", "play", "url", "queue", "volume"]) {
+            assert.ok(help.join("\n").includes(`!${command}`), command);
+        }
+    }
+});
