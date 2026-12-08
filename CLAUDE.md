@@ -61,7 +61,7 @@ npm run typecheck
 ./run.sh            # rebuild the Docker image and (re)start the bot
 ```
 
-The Docker image only holds ffmpeg and fonts: the project is bind-mounted on `/app`, so `node_modules` must exist. `run.sh` mounts it read-only and drops privileges: the bot may only write under `/tmp`.
+The Docker image only holds ffmpeg and fonts: the project is bind-mounted on `/app`, so `node_modules` must exist. `run.sh` mounts it read-only and drops privileges: the bot may only write under `/tmp` and `music/`.
 
 ## Architecture
 
@@ -77,7 +77,7 @@ Chat commands: `chat.ts` (messages) → `commands.ts` → `player.ts` (queue, pa
 - The card goes through `screen_share` (`START`, then `produce` video, then `STOP`). On an admin takeover the previous sharer gets no `STOP`, only the admin's `START`. The server accepts `STOP` from anyone, so only send it while owning the share.
 - The share is kept open across tracks: only the picture changes (`CoverShare.show`). It is released on shutdown or when there is nothing to show.
 - Lagoon disconnects whoever sends a message of 255 bytes or more, and echoes messages to their sender.
-- Chat input is untrusted: it selects among listed files and is never used as a path. Admin rights come from the server's `author_is_admin`.
-- `!url` (`download.ts`) must never reach private addresses: check every redirect and the address actually connected to. Downloaded files end in `.download` and are always opened as MP3 (`ffmpeg-input.ts`): use `inputArgs` for any ffmpeg input.
+- Chat input is untrusted: it selects among listed files and is never used as a path. Admin rights come from the server's `author_is_admin`: every command but the informational ones is for admins only (`ADMIN_COMMANDS` in `commands.ts`).
+- `!url` and `!download` (`download.ts`) must never reach private addresses: check every redirect and the address actually connected to. Downloaded files end in `.download`, or `.mp3` once saved in the library: both are always opened as MP3 (`ffmpeg-input.ts`): use `inputArgs` for any ffmpeg input.
 - There is no reconnection logic: the process exits and Docker restarts it.
 - Logs use the `scope::event > detail` format. Never log the password or the token.

@@ -20,7 +20,7 @@ test("answers others but never itself", async () => {
         on: (_kind: string, callback: typeof listener) => { listener = callback; },
         send: (_kind: string, { content }: { content: string }) => { sent.push(content); },
     } as unknown as Signaling;
-    listenToCommands(signaling, "bot", { player: new Player(1, false), messages: LANGUAGES.fr, musicDir: "music", listTracks: async () => [], fetchLink: async () => "", discard: async () => {}, linksForAll: false });
+    listenToCommands(signaling, "bot", { player: new Player(1, false), messages: LANGUAGES.fr, musicDir: "music", listTracks: async () => [], fetchLink: async () => "", discard: async () => {}, saveTrack: async () => "" });
 
     await listener({ content: "!np", author_uuid: "bot" });
     await listener({ content: "bonjour", author_uuid: "user" });
@@ -30,11 +30,12 @@ test("answers others but never itself", async () => {
 });
 
 test("sends each help topic whole, in every language", () => {
-    for (const { help } of Object.values(LANGUAGES)) {
+    for (const messages of Object.values(LANGUAGES)) {
+        const help = [...messages.help, ...messages.adminHelp];
         // Nothing truncated nor split: the messages are the topics, possibly grouped.
         assert.equal(toMessages(help).join("\n"), help.join("\n"));
         assert.ok(help.every((topic) => Buffer.byteLength(topic) <= MAX_MESSAGE_BYTES));
-        for (const command of ["help", "np", "skip", "pause", "resume", "search", "play", "url", "queue", "volume"]) {
+        for (const command of ["help", "np", "skip", "pause", "resume", "search", "play", "url", "download", "queue", "volume"]) {
             assert.ok(help.join("\n").includes(`!${command}`), command);
         }
     }

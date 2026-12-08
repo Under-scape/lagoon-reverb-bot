@@ -5,6 +5,8 @@
 - [ ] Chat commands against a real Lagoon.
 - [ ] `!queue [page]` in the room.
 - [ ] `!url` with real links.
+- [ ] `!download` through `./run.sh`: the file lands in `music/`.
+- [ ] Admin-only commands and both `!help` answers with an admin and a regular account.
 - [ ] Against a real Lagoon, from a browser: the bot is heard, sound quality and volume are right.
 - [ ] Track card in a browser: it displays well, and an admin can take the screen share over.
 - [ ] Covers embedded in formats other than mp3 (flac, m4a, ogg, opus).

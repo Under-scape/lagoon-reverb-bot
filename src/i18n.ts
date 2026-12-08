@@ -2,20 +2,24 @@ const en = {
     // One block per topic: a block is never split between two messages.
     help: [
         [
-            "🎵 Playback",
+            "🎵 Commands",
             "!np · current track",
+            "!queue [page] · what's next",
+            "!search <words> · find tracks",
+            "!volume · show it",
+            "!help · this list",
+        ].join("\n"),
+    ],
+    // Added to the help of admins.
+    adminHelp: [
+        [
+            "🔒 Admins",
             "!skip · next track",
             "!pause / !resume",
-            "!volume · show it",
-            "!volume <0-100> · set it (admins)",
-        ].join("\n"),
-        [
-            "📋 Tracks",
-            "!search <words> · find",
+            "!volume <0-100> · set it",
             "!play <words> · queue",
             "!url <mp3 link> · queue a link",
-            "!queue [page] · what's next",
-            "!help · this list",
+            "!download <mp3 link> · keep it",
         ].join("\n"),
     ],
     unknown: "Unknown command, see !help",
@@ -39,13 +43,16 @@ const en = {
     volume: (percent: number) => `Volume: ${percent}%`,
     invalidVolume: "The volume goes from 0 to 100.",
     adminOnly: "Only admins can do that.",
-    missingLink: "Add a link, e.g. !url https://example.com/song.mp3",
+    missingLink: (command: string) => `Add a link, e.g. !${command} https://example.com/song.mp3`,
     invalidLink: "This is not a valid http or https link.",
     forbiddenLink: "This address is not allowed.",
     tooLarge: "The file is too large.",
     notMp3: "The link does not lead to an MP3 file.",
     downloadFailed: "The download failed.",
     busy: "Another download is running, try again in a moment.",
+    saved: (title: string) => `Saved to the library: ${title}`,
+    alreadyExists: "A track with this name already exists.",
+    saveFailed: "The file could not be saved.",
 };
 
 export type Messages = typeof en;
@@ -53,20 +60,23 @@ export type Messages = typeof en;
 const fr: Messages = {
     help: [
         [
-            "🎵 Lecture",
+            "🎵 Commandes",
             "!np · morceau en cours",
+            "!queue [page] · la suite",
+            "!search <mots> · chercher",
+            "!volume · voir le volume",
+            "!help · cette liste",
+        ].join("\n"),
+    ],
+    adminHelp: [
+        [
+            "🔒 Admins",
             "!skip · morceau suivant",
             "!pause / !resume · pause, reprise",
-            "!volume · voir le volume",
-            "!volume <0-100> · le régler (admins)",
-        ].join("\n"),
-        [
-            "📋 Morceaux",
-            "!search <mots> · chercher",
+            "!volume <0-100> · régler le volume",
             "!play <mots> · mettre en file",
             "!url <lien mp3> · ajouter un lien",
-            "!queue [page] · la suite",
-            "!help · cette liste",
+            "!download <lien mp3> · le garder",
         ].join("\n"),
     ],
     unknown: "Commande inconnue, voir !help",
@@ -90,13 +100,16 @@ const fr: Messages = {
     volume: (percent) => `Volume : ${percent} %`,
     invalidVolume: "Le volume va de 0 à 100.",
     adminOnly: "Réservé aux admins.",
-    missingLink: "Ajoute un lien, par exemple !url https://example.com/son.mp3",
+    missingLink: (command) => `Ajoute un lien, par exemple !${command} https://example.com/son.mp3`,
     invalidLink: "Ce n'est pas un lien http ou https valide.",
     forbiddenLink: "Cette adresse n'est pas autorisée.",
     tooLarge: "Le fichier est trop gros.",
     notMp3: "Le lien ne mène pas à un fichier MP3.",
     downloadFailed: "Le téléchargement a échoué.",
     busy: "Un autre téléchargement est en cours, réessaie dans un instant.",
+    saved: (title) => `Enregistré dans la bibliothèque : ${title}`,
+    alreadyExists: "Un morceau porte déjà ce nom.",
+    saveFailed: "Impossible d'enregistrer le fichier.",
 };
 
 export const LANGUAGES = { en, fr };

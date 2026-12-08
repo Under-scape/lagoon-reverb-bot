@@ -8,11 +8,15 @@ docker buildx build -t lagoon-reverb-bot .
 docker stop lagoon-reverb-bot 2>/dev/null || true
 docker rm lagoon-reverb-bot 2>/dev/null || true
 # The bot decodes files from links, so it gets as little as possible: no root, no capabilities,
-# and a project it cannot modify. HOME must be writable for the tools' caches.
+# and a project it cannot modify, except music/ where !download saves tracks. HOME must be writable
+# for the tools' caches.
+# Created here, otherwise Docker would create it as root.
+mkdir -p music
 docker run -d --init --restart unless-stopped --name lagoon-reverb-bot \
   --user "$(id -u):$(id -g)" \
   --cap-drop ALL --security-opt no-new-privileges \
   --memory 1g --pids-limit 512 \
   -e HOME=/tmp \
   -v "$(pwd)":/app:ro \
+  -v "$(pwd)/music":/app/music \
   "$@" lagoon-reverb-bot

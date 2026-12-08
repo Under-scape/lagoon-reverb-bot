@@ -15,7 +15,6 @@ test("applies defaults, including for empty variables", () => {
         normalize: true,
         coverStream: true,
         language: "en",
-        linksForAll: false,
     });
 });
 

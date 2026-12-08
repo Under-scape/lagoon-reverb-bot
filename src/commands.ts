@@ -5,6 +5,8 @@ import type { Player } from "./player";
 import { formatTime } from "./progress";
 
 const LISTED_TRACKS = 5;
+// Everything that acts on the bot. !volume is checked apart: only changing it is restricted.
+const ADMIN_COMMANDS = new Set(["skip", "pause", "resume", "play", "url", "download"]);
 
 export type Command = { name: string; argument: string };
 
@@ -16,7 +18,8 @@ export type CommandContext = {
     /** Fetches the file of a link and returns its path. */
     fetchLink: (link: string) => Promise<string>;
     discard: (path: string) => Promise<void>;
-    linksForAll: boolean;
+    /** Adds a fetched file to the library and returns its new path. */
+    saveTrack: (path: string) => Promise<string>;
 };
 
 export function parseCommand(content: string): Command | undefined {
@@ -27,8 +30,9 @@ export function parseCommand(content: string): Command | undefined {
 /** Runs a command and returns the lines to answer. */
 export async function runCommand({ name, argument }: Command, isAdmin: boolean, context: CommandContext): Promise<string[]> {
     const { player, messages } = context;
+    if (!isAdmin && ADMIN_COMMANDS.has(name)) { return [messages.adminOnly]; }
     switch (name) {
-        case "help": return messages.help;
+        case "help": return isAdmin ? [...messages.help, ...messages.adminHelp] : messages.help;
         case "np": return [describeCurrent(context)];
         case "skip": {
             const title = player.skip();
@@ -38,7 +42,8 @@ export async function runCommand({ name, argument }: Command, isAdmin: boolean, 
         case "resume": return [resume(context)];
         case "search": return search(argument, context);
         case "play": return play(argument, context);
-        case "url": return [await playLink(argument, isAdmin, context)];
+        case "url": return [await playLink(argument, context)];
+        case "download": return [await downloadLink(argument, context)];
         case "queue": return listQueue(argument, context);
         case "volume": return [changeVolume(argument, isAdmin, context)];
         default: return [messages.unknown];
@@ -89,18 +94,36 @@ async function play(words: string, context: CommandContext): Promise<string[]> {
     return others.length ? [queued, messages.otherMatches(others.length)] : [queued];
 }
 
-async function playLink(link: string, isAdmin: boolean, context: CommandContext): Promise<string> {
+async function playLink(link: string, context: CommandContext): Promise<string> {
     const { player, messages } = context;
-    if (!isAdmin && !context.linksForAll) { return messages.adminOnly; }
-    if (!link) { return messages.missingLink; }
+    if (!link) { return messages.missingLink("url"); }
     if (player.isQueueFull) { return messages.queueFull; }
-    try {
+    return answerFailures(messages, async () => {
         const track = await context.fetchLink(link);
         const position = player.enqueue(track);
         if (position) { return messages.queued(trackName(track), position); }
         // The queue filled up during the download.
         await context.discard(track);
         return messages.queueFull;
+    });
+}
+
+async function downloadLink(link: string, context: CommandContext): Promise<string> {
+    const { messages } = context;
+    if (!link) { return messages.missingLink("download"); }
+    return answerFailures(messages, async () => {
+        const fetched = await context.fetchLink(link);
+        try {
+            return messages.saved(trackName(await context.saveTrack(fetched)));
+        } finally {
+            await context.discard(fetched);
+        }
+    });
+}
+
+async function answerFailures(messages: Messages, action: () => Promise<string>): Promise<string> {
+    try {
+        return await action();
     } catch (error) {
         if (error instanceof DownloadError) { return messages[error.reason]; }
         throw error;

@@ -8,23 +8,32 @@ as the WebRTC implementation. ffmpeg decodes the files. The bot never listens, s
 
 ## Chat commands
 
-Anyone in the room can send these as messages:
+Send these as messages. Anyone in the room can use the ones giving information:
 
 | Command | Action |
 |:--|:--|
-| `!help` | List the commands |
+| `!help` | List the commands you can use |
 | `!np` | Current track and time |
+| `!queue [page]` | Queued tracks, or what comes next, 5 per page |
+| `!search <words>` | Find tracks by file or folder name |
+| `!volume` | Show the volume |
+
+The others are for **admins only**:
+
+| Command | Action |
+|:--|:--|
 | `!skip` | Next track |
 | `!pause`, `!resume` | Pause and resume |
-| `!search <words>` | Find tracks by file or folder name |
+| `!volume <0-100>` | Change the volume until restart |
 | `!play <words>` | Queue the first track found (20 at most) |
-| `!url <link>` | Queue an MP3 from a link (**admins only** by default) |
-| `!queue [page]` | Queued tracks, or what comes next, 5 per page |
-| `!volume` | Show the volume |
-| `!volume <0-100>` | Change it until restart (**admins only**) |
+| `!url <link>` | Queue an MP3 from a link, deleted once played |
+| `!download <link>` | Save an MP3 from a link into the music folder |
 
 Links must be `http` or `https` on the default port, lead to a public address (redirections
-included) and give an MP3 of 50 MB at most, within a minute. The file is deleted once played.
+included) and give an MP3 of 50 MB at most, within a minute.
+
+`!download` names the file after the link and never replaces an existing track. The track joins the
+loop at its next round, and `!play` finds it right away. There is no command to delete it.
 A link too long for a chat message (about 245 characters) cannot be used.
 
 The Lagoon server must support messages. Its web interface may not display them yet.
@@ -79,7 +88,6 @@ The bot takes one of the room's `MAX_CONNECTED` places.
 | `MUSIC_NORMALIZE` | `false` to keep the original loudness of each track | `true` |
 | `COVER_STREAM` | `false` to never use the screen share to show the current track | `true` |
 | `BOT_LANGUAGE` | Language of the chat answers: `en` or `fr` | `en` |
-| `LINKS_FOR_ALL` | `true` to let everyone use `!url`, not only admins | `false` |
 
 ## Running
 
@@ -98,8 +106,8 @@ docker logs -f lagoon-reverb-bot
 `run.sh` passes its arguments to `docker run`. For a Lagoon on `localhost`, use `./run.sh --network host`.
 The container restarts by itself when the connection drops.
 
-It runs as your user, without capabilities, with limited memory and processes, and cannot modify
-the project. Do not run `run.sh` as root. To get the latest security fixes of ffmpeg, rebuild the
+It runs as your user, without capabilities, with limited memory and processes, and can only modify
+`music/` in the project. A `MUSIC_DIR` elsewhere must be mounted writable for `!download`. Do not run `run.sh` as root. To get the latest security fixes of ffmpeg, rebuild the
 image without cache from time to time: `docker buildx build --pull --no-cache -t lagoon-reverb-bot .`
 
 ### Without Docker

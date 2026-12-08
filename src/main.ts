@@ -8,7 +8,7 @@ import { listenToCommands } from "./chat";
 import { Config, readConfig } from "./config";
 import { renderCard } from "./card";
 import { CoverShare, PublishVideo } from "./cover-share";
-import { Downloads } from "./download";
+import { Downloads, saveTrack } from "./download";
 import { LANGUAGES } from "./i18n";
 import { trackName } from "./library";
 import { Player } from "./player";
@@ -47,7 +47,7 @@ async function main() {
     listenToCommands(signaling, auth.uuid, {
         fetchLink: (link) => downloads.fetch(link),
         discard: (path) => downloads.discard(path),
-        linksForAll: config.linksForAll,
+        saveTrack: (path) => saveTrack(path, config.musicDir),
         player,
         messages: LANGUAGES[config.language],
         musicDir: config.musicDir,

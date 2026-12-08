@@ -18,7 +18,7 @@ function setup() {
             return "/tmp/links/id/song.download";
         },
         discard: async () => {},
-        linksForAll: false,
+        saveTrack: async () => "music/song.mp3",
     };
     const run = (content: string, isAdmin = false) => runCommand(parseCommand(content)!, isAdmin, context);
     return { player: context.player, context, run };
@@ -33,24 +33,24 @@ test("recognizes commands only", () => {
 test("queues the first track matching every word, ignoring accents", async () => {
     const { player, run } = setup();
 
-    assert.deepEqual(await run("!play kaarija"), ["Queued #1: Käärijä - Cha"]);
-    assert.deepEqual(await run("!play joost"), ["Queued #2: Joost - Luchtballon", "1 other(s) match, add words to be precise."]);
-    assert.deepEqual(await run("!play ../../etc/passwd"), ["No track matches."]);
+    assert.deepEqual(await run("!play kaarija", true), ["Queued #1: Käärijä - Cha"]);
+    assert.deepEqual(await run("!play joost", true), ["Queued #2: Joost - Luchtballon", "1 other(s) match, add words to be precise."]);
+    assert.deepEqual(await run("!play ../../etc/passwd", true), ["No track matches."]);
     assert.deepEqual(player.queue, [tracks[2], tracks[0]]);
 });
 
 test("describes, pauses, resumes and skips the current track", async () => {
     const { player, run } = setup();
-    assert.deepEqual(await run("!skip"), ["Nothing is playing."]);
+    assert.deepEqual(await run("!skip", true), ["Nothing is playing."]);
     const signal = player.start("Song", 125);
     player.progress(65);
 
     assert.deepEqual(await run("!np"), ["Now playing: Song (1:05 / 2:05)"]);
-    assert.deepEqual(await run("!pause"), ["Paused."]);
-    assert.deepEqual(await run("!pause"), ["Already paused."]);
-    assert.deepEqual(await run("!resume"), ["Resumed."]);
-    await run("!pause");
-    assert.deepEqual(await run("!skip"), ["Skipped: Song"]);
+    assert.deepEqual(await run("!pause", true), ["Paused."]);
+    assert.deepEqual(await run("!pause", true), ["Already paused."]);
+    assert.deepEqual(await run("!resume", true), ["Resumed."]);
+    await run("!pause", true);
+    assert.deepEqual(await run("!skip", true), ["Skipped: Song"]);
     assert.ok(signal.aborted);
     assert.equal(player.paused, false);
 });
@@ -67,15 +67,48 @@ test("lets only admins change the volume, within range", async () => {
     assert.deepEqual(await run("!volume"), ["Volume: 80%"]);
 });
 
-test("queues links, for admins unless opened to all", async () => {
-    const { player, context, run } = setup();
+test("keeps every command acting on the bot for admins", async () => {
+    const { player, run } = setup();
+    const signal = player.start("Song");
 
-    assert.deepEqual(await run("!url https://example.com/song.mp3"), ["Only admins can do that."]);
+    for (const command of ["!skip", "!pause", "!resume", "!play joost", "!url https://x.org/a.mp3", "!download https://x.org/a.mp3", "!volume 80"]) {
+        assert.deepEqual(await run(command), ["Only admins can do that."], command);
+    }
+
+    assert.equal(signal.aborted, false);
+    assert.equal(player.paused, false);
+    assert.equal(player.volume, 0.4);
+    assert.deepEqual(player.queue, []);
+});
+
+test("shows the admin commands to admins only", async () => {
+    const { run } = setup();
+
+    assert.doesNotMatch((await run("!help")).join("\n"), /!(skip|pause|play|url|download|volume <)/);
+    assert.match((await run("!help", true)).join("\n"), /!download/);
+});
+
+test("queues links", async () => {
+    const { player, run } = setup();
+
     assert.deepEqual(await run("!url", true), ["Add a link, e.g. !url https://example.com/song.mp3"]);
     assert.deepEqual(await run("!url https://example.com/page", true), ["The link does not lead to an MP3 file."]);
-    context.linksForAll = true;
-    assert.deepEqual(await run("!url https://example.com/song.mp3"), ["Queued #1: song"]);
+    assert.deepEqual(await run("!url https://example.com/song.mp3", true), ["Queued #1: song"]);
     assert.equal(player.queue.length, 1);
+});
+
+test("saves links into the library, then discards the temporary file", async () => {
+    const { player, context, run } = setup();
+    const discarded: string[] = [];
+    context.discard = async (path) => { discarded.push(path); };
+
+    assert.deepEqual(await run("!download", true), ["Add a link, e.g. !download https://example.com/song.mp3"]);
+    assert.deepEqual(await run("!download https://example.com/song.mp3", true), ["Saved to the library: song"]);
+    context.saveTrack = async () => { throw new DownloadError("alreadyExists"); };
+    assert.deepEqual(await run("!download https://example.com/song.mp3", true), ["A track with this name already exists."]);
+
+    assert.equal(discarded.length, 2);
+    assert.deepEqual(player.queue, []);
 });
 
 test("pages through the queue", async () => {

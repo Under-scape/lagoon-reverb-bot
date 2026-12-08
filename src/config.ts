@@ -10,7 +10,6 @@ export type Config = {
     normalize: boolean;
     coverStream: boolean;
     language: Language;
-    linksForAll: boolean;
 };
 
 export function readConfig(env: NodeJS.ProcessEnv): Config {
@@ -24,7 +23,6 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
         normalize: env.MUSIC_NORMALIZE !== "false",
         coverStream: env.COVER_STREAM !== "false",
         language: readLanguage(env.BOT_LANGUAGE || "en"),
-        linksForAll: env.LINKS_FOR_ALL === "true",
     };
 }
 

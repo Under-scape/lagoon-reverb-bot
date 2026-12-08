@@ -1,12 +1,13 @@
 import { test, TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DownloadError, DownloadRules, Downloads, fileName } from "../src/download";
+import { DownloadError, DownloadRules, Downloads, fileName, saveTrack } from "../src/download";
+import { inputArgs } from "../src/ffmpeg-input";
 
 const MP3 = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(100)]);
 
@@ -80,6 +81,27 @@ test("never deletes a file of the library", async (t) => {
     await downloads.discard(join(folder, "song.mp3"));
 
     assert.ok(existsSync(join(folder, "song.mp3")));
+});
+
+test("saves a download as a track without replacing one", async (t) => {
+    const { downloads, url } = await setup(t);
+    const library = await mkdtemp(join(tmpdir(), "library-"));
+    t.after(() => rm(library, { recursive: true }));
+    const path = await downloads.fetch(`${url}/song.mp3`);
+
+    assert.equal(await saveTrack(path, library), join(library, "song.mp3"));
+    await writeFile(join(library, "song.mp3"), "original");
+    await assert.rejects(saveTrack(path, library), fails("alreadyExists"));
+
+    assert.equal(await readFile(join(library, "song.mp3"), "utf8"), "original");
+    await assert.rejects(saveTrack(path, join(library, "missing")), fails("saveFailed"));
+});
+
+test("always opens MP3 files as MP3", () => {
+    for (const path of ["music/a.mp3", "music/a.MP3", "/tmp/a.download"]) {
+        assert.deepEqual(inputArgs(path), ["-f", "mp3", "-i", path]);
+    }
+    assert.deepEqual(inputArgs("music/a.flac"), ["-i", "music/a.flac"]);
 });
 
 test("makes a harmless file name from a link", () => {

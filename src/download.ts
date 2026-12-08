@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { lookup } from "node:dns";
-import { createWriteStream } from "node:fs";
-import { mkdir, open, rm } from "node:fs/promises";
+import { constants, createWriteStream } from "node:fs";
+import { copyFile, mkdir, open, rm } from "node:fs/promises";
 import { IncomingMessage, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, LookupFunction } from "node:net";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { isPublicAddress } from "./address";
@@ -14,7 +14,7 @@ import { readTrackInfo } from "./track-info";
 
 const MAX_REDIRECTS = 3;
 
-export type DownloadFailure = "invalidLink" | "forbiddenLink" | "tooLarge" | "notMp3" | "downloadFailed" | "busy";
+export type DownloadFailure = "invalidLink" | "forbiddenLink" | "tooLarge" | "notMp3" | "downloadFailed" | "busy" | "alreadyExists" | "saveFailed";
 
 export class DownloadError extends Error {
     constructor(public reason: DownloadFailure) {
@@ -43,7 +43,7 @@ const RULES: DownloadRules = {
     },
 };
 
-/** The MP3 files fetched from links, deleted once played. */
+/** The MP3 files fetched from links, kept in a temporary folder until discarded. */
 export class Downloads {
 
     private busy = false;
@@ -135,6 +135,22 @@ export class Downloads {
                 callback(null, addresses[0]!.address, addresses[0]!.family);
             });
         };
+    }
+}
+
+/** Copies a downloaded file into the library, never replacing a track. */
+export async function saveTrack(path: string, directory: string): Promise<string> {
+    const target = join(directory, `${basename(path, DOWNLOAD_EXTENSION)}.mp3`);
+    try {
+        await copyFile(path, target, constants.COPYFILE_EXCL);
+        return target;
+    } catch (error) {
+        const { code, message } = error as NodeJS.ErrnoException;
+        if (code === "EEXIST") { throw new DownloadError("alreadyExists"); }
+        console.error("download::save failed >", message);
+        // A copy cut short must not stay among the tracks.
+        await rm(target, { force: true }).catch(() => {});
+        throw new DownloadError("saveFailed");
     }
 }
 
