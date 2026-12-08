@@ -15,6 +15,7 @@ Send these as messages. Anyone in the room can use the ones giving information:
 | `!help` | List the commands you can use |
 | `!np` | Current track and time |
 | `!queue [page]` | Queued tracks, or what comes next, 5 per page |
+| `!list [page]` | Every track of the music folder, 5 per page |
 | `!search <words>` | Find tracks by file or folder name |
 | `!volume` | Show the volume |
 

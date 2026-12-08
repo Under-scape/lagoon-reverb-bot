@@ -129,3 +129,14 @@ test("lists what comes next without page numbers when it fits", async () => {
 
     assert.deepEqual(await run("!queue"), ["Up next:", "1. Joost - Wachtmuziek", "2. Käärijä - Cha"]);
 });
+
+test("pages through the whole library", async () => {
+    const { context, run } = setup();
+    context.listTracks = async () => Array.from({ length: 7 }, (_, index) => `music/${index + 1}.mp3`);
+
+    assert.deepEqual(await run("!list"), ["Library (1/2):", "1. 1", "2. 2", "3. 3", "4. 4", "5. 5"]);
+    assert.deepEqual(await run("!list 2"), ["Library (2/2):", "6. 6", "7. 7"]);
+    assert.deepEqual(await run("!list 3"), ["Pages go from 1 to 2."]);
+    context.listTracks = async () => [];
+    assert.deepEqual(await run("!list"), ["The library is empty."]);
+});

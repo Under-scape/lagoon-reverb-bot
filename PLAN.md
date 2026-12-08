@@ -6,6 +6,7 @@
       Not confirmed to be why no stream was seen on 2026-12-08.
 - [ ] Chat commands against a real Lagoon.
 - [ ] `!queue [page]` in the room.
+- [ ] `!list [page]` in the room, with the real library.
 - [ ] `!url` with real links.
 - [ ] `!download` through `./run.sh`: the file lands in `music/`.
 - [ ] Admin-only commands and both `!help` answers with an admin and a regular account.

@@ -45,6 +45,7 @@ export async function runCommand({ name, argument }: Command, isAdmin: boolean, 
         case "url": return [await playLink(argument, context)];
         case "download": return [await downloadLink(argument, context)];
         case "queue": return listQueue(argument, context);
+        case "list": return listLibrary(argument, context);
         case "volume": return [changeVolume(argument, isAdmin, context)];
         default: return [messages.unknown];
     }
@@ -134,12 +135,21 @@ function listQueue(argument: string, { player, messages }: CommandContext): stri
     const queued = player.queue.length > 0;
     const tracks = queued ? player.queue : player.upcoming;
     if (tracks.length === 0) { return [messages.emptyQueue]; }
+    return paginated(tracks, argument, queued ? messages.queue : messages.upNext, messages);
+}
 
+async function listLibrary(argument: string, { listTracks, messages }: CommandContext): Promise<string[]> {
+    const tracks = await listTracks();
+    if (tracks.length === 0) { return [messages.emptyLibrary]; }
+    return paginated(tracks, argument, messages.library, messages);
+}
+
+// Long lists are paged: sending them whole would flood the chat.
+function paginated(tracks: readonly string[], argument: string, header: (page: string) => string, messages: Messages): string[] {
     const pages = Math.ceil(tracks.length / LISTED_TRACKS);
     const page = parsePage(argument);
     if (!(page >= 1 && page <= pages)) { return [messages.invalidPage(pages)]; }
 
-    const header = queued ? messages.queue : messages.upNext;
     const position = pages > 1 ? ` (${page}/${pages})` : "";
     const start = (page - 1) * LISTED_TRACKS;
     return [header(position), ...numbered(tracks.slice(start, start + LISTED_TRACKS), start)];
