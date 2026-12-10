@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isAdminToken, login, webSocketUrl } from "./api";
 import { CHUNK_MS, playFile } from "./audio";
-import { listenToCommands } from "./chat";
+import { listenToCommands, reply } from "./chat";
 import { Config, readConfig } from "./config";
 import { renderCard } from "./card";
 import { CoverShare, PublishVideo } from "./cover-share";
@@ -44,17 +44,19 @@ async function main() {
     const player = new Player(config.volume, config.shuffle);
     const downloads = new Downloads(join(tmpdir(), "lagoon-reverb-bot-links"));
     await downloads.clear();
+    const messages = LANGUAGES[config.language];
     listenToCommands(signaling, {
         fetchLink: (link) => downloads.fetch(link),
         discard: (path) => downloads.discard(path),
         saveTrack: (path) => saveTrack(path, config.musicDir),
         player,
-        messages: LANGUAGES[config.language],
+        messages,
         musicDir: config.musicDir,
         listTracks: () => listTracks(config.musicDir),
     });
 
-    await playForever(config, player, emit, (track) => downloads.discard(track), covers);
+    const announce = (title: string) => reply(signaling, [messages.trackStarted(title)]);
+    await playForever(config, player, emit, (track) => downloads.discard(track), announce, covers);
 }
 
 function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publishVideo: PublishVideo) {
@@ -67,8 +69,9 @@ function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publi
 }
 
 type Emit = (samples: Int16Array) => void;
+type Announce = (title: string) => void;
 
-async function playForever({ musicDir, normalize }: Config, player: Player, emit: Emit, discard: (track: string) => Promise<void>, covers?: CoverShare) {
+async function playForever({ musicDir, normalize }: Config, player: Player, emit: Emit, discard: (track: string) => Promise<void>, announce: Announce, covers?: CoverShare) {
     let failures = 0;
     while (true) {
         // The bot stays silent until an admin sends !start.
@@ -84,7 +87,7 @@ async function playForever({ musicDir, normalize }: Config, player: Player, emit
         }
         console.log(`player::playing > ${basename(track)}`);
         try {
-            await playTrack(track, player, emit, normalize, covers);
+            await playTrack(track, player, emit, normalize, announce, covers);
             failures = 0;
         } catch (error) {
             console.error(`player::error > ${basename(track)}:`, (error as Error).message);
@@ -97,10 +100,12 @@ async function playForever({ musicDir, normalize }: Config, player: Player, emit
 }
 
 /** Plays a track while showing its card, if the screen share is free. The share stays open after it. */
-async function playTrack(track: string, player: Player, emit: Emit, normalize: boolean, covers?: CoverShare) {
+async function playTrack(track: string, player: Player, emit: Emit, normalize: boolean, announce: Announce, covers?: CoverShare) {
     // A file ffprobe cannot read still gets a name, and ffmpeg reports what is wrong with it.
     const info = await readTrackInfo(track).catch((): TrackInfo => ({ title: trackName(track), hasPicture: false }));
-    const signal = player.start(info.artist ? `${info.artist} – ${info.title}` : info.title, info.duration);
+    const title = info.artist ? `${info.artist} – ${info.title}` : info.title;
+    const signal = player.start(title, info.duration);
+    announce(title);
     let chunks = 0;
     try {
         const showProgress = covers && await shareCard(track, info, covers);

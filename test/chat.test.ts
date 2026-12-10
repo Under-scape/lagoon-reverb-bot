@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { listenToCommands, PLUGIN_NAME } from "../src/chat";
+import { listenToCommands, PLUGIN_NAME, reply } from "../src/chat";
 import { LANGUAGES } from "../src/i18n";
 import { Player } from "../src/player";
 import type { Signaling } from "../src/signaling";
@@ -33,4 +33,14 @@ test("documents every command in every language", () => {
             assert.ok(help.includes(`!${command}`), command);
         }
     }
+});
+
+test("has the plugin post the lines, and nothing when there are none", () => {
+    const sent: object[] = [];
+    const signaling = { send: (kind: string, data: object) => { sent.push({ kind, data }); } } as unknown as Signaling;
+
+    reply(signaling, []);
+    reply(signaling, ["🎵 Now playing: Cha"]);
+
+    assert.deepEqual(sent, [{ kind: "plugin_event", data: { plugin: "Reverb", content: { event: "reply", lines: ["🎵 Now playing: Cha"] } } }]);
 });

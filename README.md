@@ -54,6 +54,8 @@ A link too long for a chat message (about 245 characters) cannot be used.
 
 ## Now playing
 
+The bot announces each track in the chat when it starts (through the plugin).
+
 The bot shows a card of the current track through the room's screen share: the embedded
 cover (or a placeholder), the title, artist and album from the tags (the file name without a
 title), and the progress.
