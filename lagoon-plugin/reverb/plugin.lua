@@ -1,9 +1,11 @@
 ---@type Plugin
 local plugin = {
     name = "Reverb",
-    version = "0.1.0",
+    version = "0.2.0",
     author = "TheDreWen",
-    description = "Forwards the chat commands of the room to the Reverb music bot.",
+    description = "Forwards the chat commands of the room to the Reverb music bot, and posts its answers.",
+    display_name = "Reverb",
+    display_avatar = "logo.png",
 }
 
 -- Login of the bot's account in config.yaml (the key under `users:`). Change it if yours differs.
@@ -23,6 +25,31 @@ local function find_bot()
         end
     end
     return nil
+end
+
+-- Generous but bounded, whatever the bot sends.
+local MAX_REPLY_LINES = 30
+
+---Posts the answer of the bot. Only the bot is trusted: any client can send events to a plugin.
+---@param content any
+---@param client_uuid string
+function plugin.on_plugin_event(content, client_uuid)
+    local client = router:get_clients()[client_uuid]
+    if not client or client.id ~= BOT_ID then
+        return
+    end
+    if type(content) ~= "table" or content.event ~= "reply" or type(content.lines) ~= "table" then
+        return
+    end
+    if #content.lines == 0 or #content.lines > MAX_REPLY_LINES then
+        return
+    end
+    for _, line in ipairs(content.lines) do
+        if type(line) ~= "string" then
+            return
+        end
+    end
+    router:send_message(table.concat(content.lines, "\n"))
 end
 
 ---@param message Message

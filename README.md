@@ -9,14 +9,15 @@ as the WebRTC implementation. ffmpeg decodes the files. The bot never listens, s
 ## Lagoon plugin (required)
 
 The bot does not read the chat itself: a small Lagoon plugin spots the commands, and forwards them to
-the bot as plugin events, with the author's admin right as the server knows it.
+the bot as plugin events, with the author's admin right as the server knows it. The bot sends its
+answers back to the plugin, which posts them in the chat under the name Reverb.
 **It must be installed on the Lagoon server, or the bot ignores every command.**
 
 1. Copy `lagoon-plugin/reverb/` into the `plugins/` folder of Lagoon (keep its `static/` folder).
 2. If the bot's account is not named `reverb` in Lagoon's `config.yaml`, change `BOT_ID` at the top of `plugin.lua`.
 3. Restart Lagoon: plugins are never hot-reloaded. The logs show that the plugin `Reverb` is loaded.
 
-The plugin needs a Lagoon version with plugin events (`client:send_plugin_event`).
+The plugin needs a Lagoon version with plugin events in both directions (`client:send_plugin_event` and the `on_plugin_event` hook).
 
 ## Chat commands
 
@@ -51,8 +52,6 @@ the music folder (see Setup), recognized from the content of the file, not from 
 loop at its next round, and `!play` finds it right away. There is no command to delete it.
 A link too long for a chat message (about 245 characters) cannot be used.
 
-The Lagoon server must support messages. Its web interface may not display them yet.
-
 ## Now playing
 
 The bot shows a card of the current track through the room's screen share: the embedded
@@ -81,7 +80,8 @@ locked for non-admins until Lagoon restarts or an admin starts and stops a share
      reverb:
        display_name: Reverb
        hash_password: <bcrypt hash of the password>
-       avatar: /assets/lagoon.png
+       # The logo shipped with the plugin (once installed), served by Lagoon
+       avatar: /plugins/Reverb/logo.png
        is_admin: false
    ```
 

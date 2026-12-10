@@ -2,6 +2,7 @@
 
 ## To validate
 
+- [ ] Replies posted by the plugin (`on_plugin_event`), shown under the name Reverb with its logo.
 - [ ] Install `lagoon-plugin/reverb` on a real Lagoon (restart it), check `BOT_ID`, then `!start` and the commands.
 - [ ] Nothing plays after the bot starts, until an admin sends `!start`.
 - [ ] Card comes back at the next track after an admin cancels the screen picker.
@@ -32,11 +33,8 @@ One branch each, in this order.
 - [ ] `!play <number>` to pick a result of the last `!search`.
 - [ ] `!folder <name>` to queue a whole folder or album, within the queue limit.
 
-## Needs `on_plugin_event` in the Lagoon plugin API (bot → plugin)
+## Next, with plugin events (both directions now exist)
 
-- [ ] The bot would send its answers as events (`{ event = "reply", lines = [...] }`) and the plugin would
-      call `router:send_message`: no more 255-byte limit handled by the bot, and the plugin could
-      show the answer to the asker only.
 - [ ] Let the plugin tell the bot who is in the room (`on_client_connect` / `on_client_disconnect`), to pause when alone.
 - [ ] `!stop` to go back to silence (the counterpart of `!start`).
 
