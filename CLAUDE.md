@@ -67,7 +67,7 @@ The Docker image only holds ffmpeg and fonts: the project is bind-mounted on `/a
 
 `main.ts`: HTTP login (`api.ts`) → WebSocket (`signaling.ts`) → `auth` → send transport (`producer.ts`) → playback loop (`playlist.ts`, `audio.ts`, `track-info.ts`, `card.ts`, `fonts.ts`, `progress.ts`, `cover-share.ts`).
 
-Chat commands: `chat.ts` (messages) → `commands.ts` → `player.ts` (queue, pause, skip, volume). Answers are in `i18n.ts`: every language there must have every text.
+Chat commands: the Lagoon plugin `lagoon-plugin/reverb/plugin.lua` (to install on Lagoon, a copy lives in the production Lagoon folder `~/prod/lagoon/plugins/reverb`: keep both identical) spots them in the chat and sends them to the bot as `plugin_event`s → `chat.ts` → `commands.ts` → `player.ts` (queue, pause, skip, volume). The bot never reads chat messages. Plugin events only go server → client for now: the bot still answers with chat messages. Answers are in `i18n.ts`: every language there must have every text.
 
 - The protocol is defined by Lagoon's `server/src/ws/body.rs`. The server closes the connection on invalid requests, and after 30 s of silence.
 - `@roamhq/wrtc` provides the WebRTC globals; the mediasoup handler is forced to `Chrome111`.
@@ -77,7 +77,8 @@ Chat commands: `chat.ts` (messages) → `commands.ts` → `player.ts` (queue, pa
 - The card goes through `screen_share` (`START`, then `produce` video, then `STOP`). On an admin takeover the previous sharer gets no `STOP`, only the admin's `START`. The server accepts `STOP` from anyone, so only send it while owning the share. A `STOP` from someone else means our share is gone (the previous sharer is not told otherwise if the taker publishes nothing).
 - The share is kept open across tracks: only the picture changes (`CoverShare.show`). It is released on shutdown or when there is nothing to show.
 - Lagoon disconnects whoever sends a message of 255 bytes or more, and echoes messages to their sender.
-- Chat input is untrusted: it selects among listed files and is never used as a path. Admin rights come from the server's `author_is_admin`: every command but the informational ones is for admins only (`ADMIN_COMMANDS` in `commands.ts`).
+- Chat input is untrusted: it selects among listed files and is never used as a path. Only events whose `plugin` is `Reverb` (filled in by the server) are obeyed. Admin rights come from the server's `author_is_admin`, passed on by the plugin: every command but the informational ones is for admins only (`ADMIN_COMMANDS` in `commands.ts`). A new command goes in `COMMANDS` of the plugin too, else it is never forwarded.
 - `!url` and `!download` (`download.ts`) must never reach private addresses: check every redirect and the address actually connected to. A download is named after its content (`audio-format.ts`). Every track is opened with the format of its extension forced (`ffmpeg-input.ts`): use `inputArgs` for any ffmpeg input.
+- The bot plays nothing until an admin sends `!start` (`Player.activate`).
 - There is no reconnection logic: the process exits and Docker restarts it.
 - Logs use the `scope::event > detail` format. Never log the password or the token.

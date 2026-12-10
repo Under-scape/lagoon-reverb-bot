@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CommandContext, parseCommand, runCommand } from "../src/commands";
+import { CommandContext, parsePluginCommand, runCommand } from "../src/commands";
 import { DownloadError } from "../src/download";
 import { LANGUAGES } from "../src/i18n";
 import { Player } from "../src/player";
@@ -20,14 +20,37 @@ function setup() {
         discard: async () => {},
         saveTrack: async () => "music/song.mp3",
     };
-    const run = (content: string, isAdmin = false) => runCommand(parseCommand(content)!, isAdmin, context);
+    const run = (content: string, isAdmin = false) => runCommand({ name: content.slice(1).split(" ")[0]!, argument: content.split(" ").slice(1).join(" ") }, isAdmin, context);
     return { player: context.player, context, run };
 }
 
-test("recognizes commands only", () => {
-    assert.deepEqual(parseCommand("  !PLAY joost  balloon "), { name: "play", argument: "joost  balloon" });
-    assert.equal(parseCommand("hello !skip"), undefined);
-    assert.equal(parseCommand("!"), undefined);
+test("reads the command events of the plugin only", () => {
+    const event = { event: "command", name: "PLAY", argument: " joost ", author_name: "Ana", author_is_admin: true };
+
+    assert.deepEqual(parsePluginCommand(event), { name: "play", argument: "joost", authorName: "Ana", isAdmin: true });
+    // Anything but an explicit true is not an admin.
+    assert.equal(parsePluginCommand({ ...event, author_is_admin: "true" })!.isAdmin, false);
+    assert.equal(parsePluginCommand({ ...event, event: "other" }), undefined);
+    assert.equal(parsePluginCommand({ ...event, name: 3 }), undefined);
+    assert.equal(parsePluginCommand("!skip"), undefined);
+    assert.equal(parsePluginCommand(null), undefined);
+});
+
+test("starts the music for admins only, once", async () => {
+    const { player, run } = setup();
+
+    assert.equal(player.isActive, false);
+    assert.deepEqual(await run("!start"), ["Only admins can do that."]);
+    assert.equal(player.isActive, false);
+    assert.deepEqual(await run("!start", true), ["Music started."]);
+    assert.deepEqual(await run("!start", true), ["The music is already started."]);
+    assert.equal(player.isActive, true);
+});
+
+test("ignores commands it does not know", async () => {
+    const { run } = setup();
+
+    assert.deepEqual(await run("!count", true), []);
 });
 
 test("queues the first track matching every word, ignoring accents", async () => {

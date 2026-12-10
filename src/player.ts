@@ -11,8 +11,27 @@ export class Player {
     private round: string[] = [];
     private current?: NowPlaying & { controller: AbortController };
     private pausing?: { promise: Promise<void>; release: () => void };
+    private activation = Promise.withResolvers<void>();
+    private active = false;
 
     constructor(public volume: number, private shuffle: boolean) {}
+
+    get isActive(): boolean {
+        return this.active;
+    }
+
+    /** The bot stays silent until an admin starts it. Returns false when it already was. */
+    activate(): boolean {
+        if (this.active) { return false; }
+        this.active = true;
+        this.activation.resolve();
+        return true;
+    }
+
+    /** Pending until the music is started. */
+    whenActive(): Promise<void> {
+        return this.activation.promise;
+    }
 
     /** The next track: requested ones first, then the library over and over. */
     next(library: string[]): string | undefined {

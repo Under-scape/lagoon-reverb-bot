@@ -6,7 +6,7 @@ import { formatTime } from "./progress";
 
 const LISTED_TRACKS = 5;
 // Everything that acts on the bot. !volume is checked apart: only changing it is restricted.
-const ADMIN_COMMANDS = new Set(["skip", "pause", "resume", "play", "url", "download"]);
+const ADMIN_COMMANDS = new Set(["start", "skip", "pause", "resume", "play", "url", "download"]);
 
 export type Command = { name: string; argument: string };
 
@@ -22,9 +22,18 @@ export type CommandContext = {
     saveTrack: (path: string) => Promise<string>;
 };
 
-export function parseCommand(content: string): Command | undefined {
-    const match = /^!(\S+)\s*(.*)$/s.exec(content.trim());
-    return match ? { name: match[1]!.toLowerCase(), argument: match[2]!.trim() } : undefined;
+export type PluginCommand = Command & { authorName: string; isAdmin: boolean };
+
+/**
+ * Reads a `command` event of the Reverb plugin. The plugin checks the author's rights and
+ * the server tells who sent the event, so nothing is read from the chat itself.
+ */
+export function parsePluginCommand(content: unknown): PluginCommand | undefined {
+    const event = content as Record<string, unknown> | null;
+    if (typeof event !== "object" || event === null || event.event !== "command") { return undefined; }
+    const { name, argument, author_name: authorName, author_is_admin: isAdmin } = event;
+    if (typeof name !== "string" || typeof argument !== "string" || typeof authorName !== "string") { return undefined; }
+    return { name: name.toLowerCase(), argument: argument.trim(), authorName, isAdmin: isAdmin === true };
 }
 
 /** Runs a command and returns the lines to answer. */
@@ -33,6 +42,7 @@ export async function runCommand({ name, argument }: Command, isAdmin: boolean, 
     if (!isAdmin && ADMIN_COMMANDS.has(name)) { return [messages.adminOnly]; }
     switch (name) {
         case "help": return isAdmin ? [...messages.help, ...messages.adminHelp] : messages.help;
+        case "start": return [start(context)];
         case "np": return [describeCurrent(context)];
         case "skip": {
             const title = player.skip();
@@ -47,7 +57,8 @@ export async function runCommand({ name, argument }: Command, isAdmin: boolean, 
         case "queue": return listQueue(argument, context);
         case "list": return listLibrary(argument, context);
         case "volume": return [changeVolume(argument, isAdmin, context)];
-        default: return [messages.unknown];
+        // The plugin only forwards the commands above.
+        default: return [];
     }
 }
 
@@ -56,6 +67,10 @@ function describeCurrent({ player, messages }: CommandContext): string {
     if (!current) { return messages.nothingPlaying; }
     const total = current.duration ? ` / ${formatTime(current.duration)}` : "";
     return messages.nowPlaying(current.title, formatTime(current.elapsed) + total);
+}
+
+function start({ player, messages }: CommandContext): string {
+    return player.activate() ? messages.started : messages.alreadyStarted;
 }
 
 function pause({ player, messages }: CommandContext): string {

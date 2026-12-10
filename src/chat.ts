@@ -1,21 +1,24 @@
-import { CommandContext, parseCommand, runCommand } from "./commands";
+import { CommandContext, parsePluginCommand, runCommand } from "./commands";
 import type { Signaling } from "./signaling";
 
 // Lagoon disconnects whoever sends a message of 255 bytes or more.
 export const MAX_MESSAGE_BYTES = 254;
 
-type ChatMessage = { content: string; author_uuid: string; author_name: string; author_is_admin: boolean };
+// The Lagoon plugin (lagoon-plugin/reverb) names itself in every event; the server fills it in.
+export const PLUGIN_NAME = "Reverb";
 
-export function listenToCommands(signaling: Signaling, ownUuid: string, context: CommandContext) {
-    signaling.on("message", async (message: ChatMessage) => {
-        // The room also sends the bot its own messages.
-        if (message.author_uuid === ownUuid) { return; }
-        const command = parseCommand(message.content);
+type PluginEvent = { plugin: string; content: unknown };
+
+/** Runs the commands the Reverb plugin forwards, and answers them in the chat. */
+export function listenToCommands(signaling: Signaling, context: CommandContext) {
+    signaling.on("plugin_event", async ({ plugin, content }: PluginEvent) => {
+        if (plugin !== PLUGIN_NAME) { return; }
+        const command = parsePluginCommand(content);
         if (!command) { return; }
 
-        console.log(`chat::command > ${message.author_name}: !${command.name}`);
+        console.log(`chat::command > ${command.authorName}: !${command.name}`);
         try {
-            const lines = await runCommand(command, message.author_is_admin, context);
+            const lines = await runCommand(command, command.isAdmin, context);
             for (const content of toMessages(lines)) { signaling.send("message", { content }); }
         } catch (error) {
             console.error("chat::error >", (error as Error).message);

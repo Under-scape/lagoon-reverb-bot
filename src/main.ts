@@ -44,7 +44,7 @@ async function main() {
     const player = new Player(config.volume, config.shuffle);
     const downloads = new Downloads(join(tmpdir(), "lagoon-reverb-bot-links"));
     await downloads.clear();
-    listenToCommands(signaling, auth.uuid, {
+    listenToCommands(signaling, {
         fetchLink: (link) => downloads.fetch(link),
         discard: (path) => downloads.discard(path),
         saveTrack: (path) => saveTrack(path, config.musicDir),
@@ -71,6 +71,8 @@ type Emit = (samples: Int16Array) => void;
 async function playForever({ musicDir, normalize }: Config, player: Player, emit: Emit, discard: (track: string) => Promise<void>, covers?: CoverShare) {
     let failures = 0;
     while (true) {
+        // The bot stays silent until an admin sends !start.
+        await player.whenActive();
         // Listed again for each track so that new files are picked up without a restart.
         const tracks = await listTracks(musicDir);
         const track = player.next(tracks);

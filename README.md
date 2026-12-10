@@ -6,9 +6,21 @@ It logs in with a regular Lagoon account, then publishes an audio track with
 [mediasoup-client](https://mediasoup.org/), using [`@roamhq/wrtc`](https://github.com/WonderInventions/node-webrtc)
 as the WebRTC implementation. ffmpeg decodes the files. The bot never listens, so it shows as deafened.
 
+## Lagoon plugin (required)
+
+The bot does not read the chat itself: a small Lagoon plugin spots the commands, and forwards them to
+the bot as plugin events, with the author's admin right as the server knows it.
+**It must be installed on the Lagoon server, or the bot ignores every command.**
+
+1. Copy `lagoon-plugin/reverb/` into the `plugins/` folder of Lagoon (keep its `static/` folder).
+2. If the bot's account is not named `reverb` in Lagoon's `config.yaml`, change `BOT_ID` at the top of `plugin.lua`.
+3. Restart Lagoon: plugins are never hot-reloaded. The logs show that the plugin `Reverb` is loaded.
+
+The plugin needs a Lagoon version with plugin events (`client:send_plugin_event`).
+
 ## Chat commands
 
-Send these as messages. Anyone in the room can use the ones giving information:
+The bot is silent until an admin sends `!start`. Send these as messages. Anyone in the room can use the ones giving information:
 
 | Command | Action |
 |:--|:--|
@@ -23,6 +35,7 @@ The others are for **admins only**:
 
 | Command | Action |
 |:--|:--|
+| `!start` | Start the music (the bot is silent until then) |
 | `!skip` | Next track |
 | `!pause`, `!resume` | Pause and resume |
 | `!volume <0-100>` | Change the volume until restart |
@@ -72,8 +85,9 @@ locked for non-admins until Lagoon restarts or an admin starts and stops a share
        is_admin: false
    ```
 
-2. Copy `.env.dist` to `.env` and fill it in.
-3. Put audio files in `music/` (mp3, ogg, opus, webm, flac, wav, m4a, aac; subfolders allowed).
+2. Install the [Lagoon plugin](#lagoon-plugin-required).
+3. Copy `.env.dist` to `.env` and fill it in.
+4. Put audio files in `music/` (mp3, ogg, opus, webm, flac, wav, m4a, aac; subfolders allowed).
 
 The bot takes one of the room's `MAX_CONNECTED` places.
 

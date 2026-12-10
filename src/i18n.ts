@@ -15,6 +15,7 @@ const en = {
     adminHelp: [
         [
             "🔒 Admins",
+            "!start · start the music",
             "!skip · next track",
             "!pause / !resume",
             "!volume <0-100> · set it",
@@ -23,7 +24,8 @@ const en = {
             "!download <link> · keep it",
         ].join("\n"),
     ],
-    unknown: "Unknown command, see !help",
+    started: "Music started.",
+    alreadyStarted: "The music is already started.",
     nothingPlaying: "Nothing is playing.",
     nowPlaying: (title: string, time: string) => `Now playing: ${title} (${time})`,
     paused: "Paused.",
@@ -75,6 +77,7 @@ const fr: Messages = {
     adminHelp: [
         [
             "🔒 Admins",
+            "!start · lancer la musique",
             "!skip · morceau suivant",
             "!pause / !resume · pause, reprise",
             "!volume <0-100> · régler le volume",
@@ -83,7 +86,8 @@ const fr: Messages = {
             "!download <lien> · le garder",
         ].join("\n"),
     ],
-    unknown: "Commande inconnue, voir !help",
+    started: "Musique lancée.",
+    alreadyStarted: "La musique est déjà lancée.",
     nothingPlaying: "Rien n'est en cours de lecture.",
     nowPlaying: (title, time) => `En cours : ${title} (${time})`,
     paused: "En pause.",

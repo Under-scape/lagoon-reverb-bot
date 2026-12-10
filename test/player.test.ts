@@ -11,6 +11,19 @@ test("plays requested tracks first, then goes on with the library", () => {
     assert.deepEqual([1, 2, 3, 4].map(() => player.next(library)), ["c", "b", "c", "a"]);
 });
 
+test("waits for the start, which only happens once", async () => {
+    const player = new Player(1, false);
+    let released = false;
+    const waiting = player.whenActive().then(() => { released = true; });
+
+    await Promise.resolve();
+    assert.equal(released, false);
+    assert.equal(player.activate(), true);
+    await waiting;
+    assert.equal(player.activate(), false);
+    assert.equal(player.isActive, true);
+});
+
 test("leaves out removed files and copes with an empty library", () => {
     const player = new Player(1, false);
     player.next(["a", "b"]);
