@@ -4,7 +4,8 @@ import { searchTracks, trackName } from "./library";
 import type { Player } from "./player";
 import { formatTime } from "./progress";
 
-const LISTED_TRACKS = 5;
+// Answers are no longer cut to the size of a chat message: a page can be long, but not a wall of text.
+const LISTED_TRACKS = 10;
 // Everything that acts on the bot. !volume is checked apart: only changing it is restricted.
 const ADMIN_COMMANDS = new Set(["start", "skip", "pause", "resume", "play", "url", "download"]);
 

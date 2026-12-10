@@ -134,13 +134,15 @@ test("saves links into the library, then discards the temporary file", async () 
     assert.deepEqual(player.queue, []);
 });
 
+const numberedLines = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => `${from + index}. ${from + index}`);
+
 test("pages through the queue", async () => {
     const { player, run } = setup();
     assert.deepEqual(await run("!queue"), ["Nothing queued."]);
-    for (let i = 1; i <= 7; i++) { player.enqueue(`music/${i}.mp3`); }
+    for (let i = 1; i <= 12; i++) { player.enqueue(`music/${i}.mp3`); }
 
-    assert.deepEqual(await run("!queue"), ["Queue (1/2):", "1. 1", "2. 2", "3. 3", "4. 4", "5. 5"]);
-    assert.deepEqual(await run("!queue 2"), ["Queue (2/2):", "6. 6", "7. 7"]);
+    assert.deepEqual(await run("!queue"), ["Queue (1/2):", ...numberedLines(1, 10)]);
+    assert.deepEqual(await run("!queue 2"), ["Queue (2/2):", "11. 11", "12. 12"]);
     for (const page of ["0", "3", "-1", "1e0", "two"]) {
         assert.deepEqual(await run(`!queue ${page}`), ["Pages go from 1 to 2."]);
     }
@@ -155,10 +157,10 @@ test("lists what comes next without page numbers when it fits", async () => {
 
 test("pages through the whole library", async () => {
     const { context, run } = setup();
-    context.listTracks = async () => Array.from({ length: 7 }, (_, index) => `music/${index + 1}.mp3`);
+    context.listTracks = async () => Array.from({ length: 12 }, (_, index) => `music/${index + 1}.mp3`);
 
-    assert.deepEqual(await run("!list"), ["Library (1/2):", "1. 1", "2. 2", "3. 3", "4. 4", "5. 5"]);
-    assert.deepEqual(await run("!list 2"), ["Library (2/2):", "6. 6", "7. 7"]);
+    assert.deepEqual(await run("!list"), ["Library (1/2):", ...numberedLines(1, 10)]);
+    assert.deepEqual(await run("!list 2"), ["Library (2/2):", "11. 11", "12. 12"]);
     assert.deepEqual(await run("!list 3"), ["Pages go from 1 to 2."]);
     context.listTracks = async () => [];
     assert.deepEqual(await run("!list"), ["The library is empty."]);
