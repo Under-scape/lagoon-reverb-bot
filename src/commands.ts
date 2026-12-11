@@ -1,3 +1,4 @@
+import { relative } from "node:path";
 import { DownloadError } from "./download";
 import type { Messages } from "./i18n";
 import { searchTracks, trackName } from "./library";
@@ -7,9 +8,15 @@ import { formatTime } from "./progress";
 // Answers are no longer cut to the size of a chat message: a page can be long, but not a wall of text.
 const LISTED_TRACKS = 10;
 // Everything that acts on the bot. !volume is checked apart: only changing it is restricted.
-const ADMIN_COMMANDS = new Set(["start", "skip", "pause", "resume", "play", "url", "download"]);
+const ADMIN_COMMANDS = new Set(["start", "skip", "pause", "resume", "play", "url", "download", "remove", "first", "playfile", "previous"]);
+// The modal shows only a few results: it is meant to narrow down, not to browse.
+const FOUND_FOR_MODAL = 8;
 
-export type Command = { name: string; argument: string };
+/** `voter` identifies who votes (stable across reconnections), `listeners` is how many people are in the room. */
+export type Command = { name: string; argument: string; voter?: string; listeners?: number };
+
+/** A track the modal can pick: `path` is relative to the library and is only ever compared to the listed files. */
+export type FoundTrack = { name: string; path: string };
 
 export type CommandContext = {
     player: Player;
@@ -23,7 +30,8 @@ export type CommandContext = {
     saveTrack: (path: string) => Promise<string>;
 };
 
-export type PluginCommand = Command & { authorName: string; isAdmin: boolean };
+/** `replyTo` is set when the command comes from a modal: the answer then goes to that client only. */
+export type PluginCommand = Command & { authorName: string; isAdmin: boolean; replyTo?: string };
 
 /**
  * Reads a `command` event of the Reverb plugin. The plugin checks the author's rights and
@@ -32,13 +40,21 @@ export type PluginCommand = Command & { authorName: string; isAdmin: boolean };
 export function parsePluginCommand(content: unknown): PluginCommand | undefined {
     const event = content as Record<string, unknown> | null;
     if (typeof event !== "object" || event === null || event.event !== "command") { return undefined; }
-    const { name, argument, author_name: authorName, author_is_admin: isAdmin } = event;
+    const { name, argument, author_name: authorName, author_is_admin: isAdmin, author_id: authorId, listeners, reply_to: replyTo } = event;
     if (typeof name !== "string" || typeof argument !== "string" || typeof authorName !== "string") { return undefined; }
-    return { name: name.toLowerCase(), argument: argument.trim(), authorName, isAdmin: isAdmin === true };
+    return {
+        name: name.toLowerCase(),
+        argument: argument.trim(),
+        authorName,
+        isAdmin: isAdmin === true,
+        voter: typeof authorId === "string" ? authorId : authorName,
+        listeners: typeof listeners === "number" && Number.isInteger(listeners) && listeners >= 1 ? listeners : 1,
+        replyTo: typeof replyTo === "string" ? replyTo : undefined,
+    };
 }
 
 /** Runs a command and returns the lines to answer. */
-export async function runCommand({ name, argument }: Command, isAdmin: boolean, context: CommandContext): Promise<string[]> {
+export async function runCommand({ name, argument, voter, listeners }: Command, isAdmin: boolean, context: CommandContext): Promise<string[]> {
     const { player, messages } = context;
     if (!isAdmin && ADMIN_COMMANDS.has(name)) { return [messages.adminOnly]; }
     switch (name) {
@@ -49,6 +65,11 @@ export async function runCommand({ name, argument }: Command, isAdmin: boolean, 
             const title = player.skip();
             return [title ? messages.skipped(title) : messages.nothingPlaying];
         }
+        case "voteskip": return [voteSkip(voter ?? "", listeners ?? 1, context)];
+        case "remove": return [removeQueued(argument, context)];
+        case "first": return [promoteQueued(argument, context)];
+        case "playfile": return [await playFile(argument, context)];
+        case "previous": return [await goBack(context)];
         case "pause": return [pause(context)];
         case "resume": return [resume(context)];
         case "search": return search(argument, context);
@@ -68,6 +89,51 @@ function describeCurrent({ player, messages }: CommandContext): string {
     if (!current) { return messages.nothingPlaying; }
     const total = current.duration ? ` / ${formatTime(current.duration)}` : "";
     return messages.nowPlaying(current.title, formatTime(current.elapsed) + total);
+}
+
+function voteSkip(voter: string, listeners: number, { player, messages }: CommandContext): string {
+    if (!player.nowPlaying) { return messages.nothingPlaying; }
+    const { votes, needed } = player.voteSkip(voter, listeners);
+    if (votes < needed) { return messages.voteCounted(votes, needed); }
+    return messages.skipped(player.skip() ?? "");
+}
+
+/** A queue position typed by a user: whole numbers only. */
+function parsePosition(argument: string): number {
+    return /^\d{1,3}$/.test(argument) ? Number(argument) : NaN;
+}
+
+function removeQueued(argument: string, { player, messages }: CommandContext): string {
+    const track = player.remove(parsePosition(argument));
+    return track ? messages.removed(trackName(track)) : messages.invalidPosition;
+}
+
+function promoteQueued(argument: string, { player, messages }: CommandContext): string {
+    const track = player.promote(parsePosition(argument));
+    return track ? messages.promoted(trackName(track)) : messages.invalidPosition;
+}
+
+/** Queues the library file whose relative path is exactly `path`: it must be one of the listed files. */
+async function playFile(path: string, context: CommandContext): Promise<string> {
+    const { player, messages, listTracks, musicDir } = context;
+    const track = (await listTracks()).find((candidate) => relative(musicDir, candidate) === path);
+    if (!track) { return messages.noMatch; }
+    const position = player.enqueue(track);
+    return position ? messages.queued(trackName(track), position) : messages.queueFull;
+}
+
+/** What the modal's search box shows. */
+export async function findForModal(words: string, context: CommandContext): Promise<FoundTrack[]> {
+    const found = await findTracks(words, context);
+    return found.slice(0, FOUND_FOR_MODAL).map((track) => ({ name: trackName(track), path: relative(context.musicDir, track) }));
+}
+
+// Only library files come back: a track from a link is deleted once played.
+async function goBack({ player, messages, listTracks }: CommandContext): Promise<string> {
+    const track = player.previousTrack;
+    if (!track || !(await listTracks()).includes(track)) { return messages.noPrevious; }
+    player.playPrevious();
+    return messages.backTo(trackName(track));
 }
 
 function start({ player, messages }: CommandContext): string {

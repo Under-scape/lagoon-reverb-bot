@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isAdminToken, login, webSocketUrl } from "./api";
 import { CHUNK_MS, playFile } from "./audio";
-import { listenToCommands, reply } from "./chat";
+import { listenToCommands, reply, sendEvent } from "./chat";
 import { Config, readConfig } from "./config";
 import { renderCard } from "./card";
 import { CoverShare, PublishVideo } from "./cover-share";
@@ -16,9 +16,13 @@ import { listTracks } from "./playlist";
 import { createSender } from "./producer";
 import { drawProgress, renderGlyphs } from "./progress";
 import { Signaling } from "./signaling";
+import { SpectrumAnalyzer } from "./spectrum";
 import { readTrackInfo, TrackInfo } from "./track-info";
+import { playerState } from "./ui";
 
 const CHUNKS_PER_SECOND = 1000 / CHUNK_MS;
+// About 14 pictures per second of the spectrum are plenty for a background.
+const CHUNKS_PER_SPECTRUM = 7;
 // Pause before trying again when there is nothing to play, to avoid a busy loop.
 const RETRY_DELAY_MS = 5_000;
 
@@ -42,6 +46,8 @@ async function main() {
     stopOnSignals(signaling, covers);
 
     const player = new Player(config.volume, config.shuffle);
+    const sendState = () => sendEvent(signaling, playerState(player));
+    player.onChange = sendState;
     const downloads = new Downloads(join(tmpdir(), "lagoon-reverb-bot-links"));
     await downloads.clear();
     const messages = LANGUAGES[config.language];
@@ -55,8 +61,11 @@ async function main() {
         listTracks: () => listTracks(config.musicDir),
     });
 
+    // Nothing changes until someone acts: without this, the interface would not know the bot is there.
+    sendState();
     const announce = (title: string) => reply(signaling, [messages.trackStarted(title)]);
-    await playForever(config, player, emit, (track) => downloads.discard(track), announce, covers);
+    const spectrum = (bands: number[]) => sendEvent(signaling, { event: "spectrum", bands });
+    await playForever(config, player, emit, (track) => downloads.discard(track), announce, spectrum, covers);
 }
 
 function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publishVideo: PublishVideo) {
@@ -70,8 +79,9 @@ function createCoverShare(jwt: string, signaling: Signaling, uuid: string, publi
 
 type Emit = (samples: Int16Array) => void;
 type Announce = (title: string) => void;
+type SendSpectrum = (bands: number[]) => void;
 
-async function playForever({ musicDir, normalize }: Config, player: Player, emit: Emit, discard: (track: string) => Promise<void>, announce: Announce, covers?: CoverShare) {
+async function playForever({ musicDir, normalize }: Config, player: Player, emit: Emit, discard: (track: string) => Promise<void>, announce: Announce, sendSpectrum: SendSpectrum, covers?: CoverShare) {
     let failures = 0;
     while (true) {
         // The bot stays silent until an admin sends !start.
@@ -87,7 +97,7 @@ async function playForever({ musicDir, normalize }: Config, player: Player, emit
         }
         console.log(`player::playing > ${basename(track)}`);
         try {
-            await playTrack(track, player, emit, normalize, announce, covers);
+            await playTrack(track, player, emit, normalize, announce, sendSpectrum, covers);
             failures = 0;
         } catch (error) {
             console.error(`player::error > ${basename(track)}:`, (error as Error).message);
@@ -100,19 +110,22 @@ async function playForever({ musicDir, normalize }: Config, player: Player, emit
 }
 
 /** Plays a track while showing its card, if the screen share is free. The share stays open after it. */
-async function playTrack(track: string, player: Player, emit: Emit, normalize: boolean, announce: Announce, covers?: CoverShare) {
+async function playTrack(track: string, player: Player, emit: Emit, normalize: boolean, announce: Announce, sendSpectrum: SendSpectrum, covers?: CoverShare) {
     // A file ffprobe cannot read still gets a name, and ffmpeg reports what is wrong with it.
     const info = await readTrackInfo(track).catch((): TrackInfo => ({ title: trackName(track), hasPicture: false }));
     const title = info.artist ? `${info.artist} – ${info.title}` : info.title;
     const signal = player.start(title, info.duration);
     announce(title);
     let chunks = 0;
+    const analyzer = new SpectrumAnalyzer();
     try {
         const showProgress = covers && await shareCard(track, info, covers);
         await playFile(track, (samples) => {
             emit(samples);
+            analyzer.push(samples);
+            if (++chunks % CHUNKS_PER_SPECTRUM === 0) { sendSpectrum(analyzer.bands()); }
             // Counting what was sent keeps the progress in step with the sound.
-            if (++chunks % CHUNKS_PER_SECOND === 0) {
+            if (chunks % CHUNKS_PER_SECOND === 0) {
                 player.progress(chunks / CHUNKS_PER_SECOND);
                 showProgress?.(chunks / CHUNKS_PER_SECOND);
             }

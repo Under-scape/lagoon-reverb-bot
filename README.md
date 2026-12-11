@@ -17,7 +17,22 @@ answers back to the plugin, which posts them in the chat under the name Reverb.
 2. If the bot's account is not named `reverb` in Lagoon's `config.yaml`, change `BOT_ID` at the top of `plugin.lua`.
 3. Restart Lagoon: plugins are never hot-reloaded. The logs show that the plugin `Reverb` is loaded.
 
-The plugin needs a Lagoon version with plugin events in both directions (`client:send_plugin_event` and the `on_plugin_event` hook).
+The plugin needs a Lagoon version with plugin events in both directions (`client:send_plugin_event` and the `on_plugin_event` hook), client scripts and modals.
+
+## Interface in Lagoon
+
+The plugin's client script (`static/index.js`) adds, for everyone in the room:
+
+- a **mini player** in the Reverb card of the left bar (current track, pause, skip, vote to skip);
+- a **🎵 modal**: now playing, volume, the queue; for admins also pause/skip/volume buttons, move or remove
+  a queued track, search the library and add a link;
+- a **background** of moving bars following the music, behind the central area, or the whole page on mobile (hidden if the
+  browser asks for reduced motion).
+
+What a client asks goes through the plugin to the bot as a command, so the rules are the same as in the
+chat: only admins can act, and the modal only picks files the bot listed. The texts are in English or French
+after the browser's language. The script finds Lagoon's elements by their CSS classes, so a Lagoon redesign
+may need `SELECTORS` in `index.js` updated.
 
 ## Chat commands
 
@@ -30,6 +45,7 @@ The bot is silent until an admin sends `!start`. Send these as messages. Anyone 
 | `!queue [page]` | Queued tracks, or what comes next, 10 per page |
 | `!list [page]` | Every track of the music folder, 10 per page |
 | `!search <words>` | Find tracks by file or folder name |
+| `!voteskip` | Vote to skip the track: half of the listeners (rounded up) skip it |
 | `!volume` | Show the volume |
 
 The others are for **admins only**:
@@ -38,6 +54,7 @@ The others are for **admins only**:
 |:--|:--|
 | `!start` | Start the music (the bot is silent until then) |
 | `!skip` | Next track |
+| `!previous` | Play the previous track again (library files only) |
 | `!pause`, `!resume` | Pause and resume |
 | `!volume <0-100>` | Change the volume until restart |
 | `!play <words>` | Queue the first track found (20 at most) |

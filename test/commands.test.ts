@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CommandContext, parsePluginCommand, runCommand } from "../src/commands";
+import { CommandContext, findForModal, parsePluginCommand, runCommand } from "../src/commands";
 import { DownloadError } from "../src/download";
 import { LANGUAGES } from "../src/i18n";
 import { Player } from "../src/player";
@@ -27,7 +27,7 @@ function setup() {
 test("reads the command events of the plugin only", () => {
     const event = { event: "command", name: "PLAY", argument: " joost ", author_name: "Ana", author_is_admin: true };
 
-    assert.deepEqual(parsePluginCommand(event), { name: "play", argument: "joost", authorName: "Ana", isAdmin: true });
+    assert.deepEqual(parsePluginCommand(event), { name: "play", argument: "joost", authorName: "Ana", isAdmin: true, voter: "Ana", listeners: 1, replyTo: undefined });
     // Anything but an explicit true is not an admin.
     assert.equal(parsePluginCommand({ ...event, author_is_admin: "true" })!.isAdmin, false);
     assert.equal(parsePluginCommand({ ...event, event: "other" }), undefined);
@@ -164,4 +164,87 @@ test("pages through the whole library", async () => {
     assert.deepEqual(await run("!list 3"), ["Pages go from 1 to 2."]);
     context.listTracks = async () => [];
     assert.deepEqual(await run("!list"), ["The library is empty."]);
+});
+
+test("reads who votes, how many listen and who to answer", () => {
+    const event = { event: "command", name: "voteskip", argument: "", author_name: "Ana", author_id: "ana-1", listeners: 5, reply_to: "uuid-1" };
+
+    assert.deepEqual(parsePluginCommand(event), { name: "voteskip", argument: "", authorName: "Ana", isAdmin: false, voter: "ana-1", listeners: 5, replyTo: "uuid-1" });
+    // A nonsensical count of listeners cannot make skipping easier or impossible.
+    assert.equal(parsePluginCommand({ ...event, listeners: 0 })!.listeners, 1);
+    assert.equal(parsePluginCommand({ ...event, listeners: 2.5 })!.listeners, 1);
+    assert.equal(parsePluginCommand({ ...event, listeners: "3" })!.listeners, 1);
+});
+
+test("skips once half of the listeners voted, each counting once", async () => {
+    const { player, context } = setup();
+    const vote = (voter: string, listeners: number) => runCommand({ name: "voteskip", argument: "", voter, listeners }, false, context);
+
+    assert.deepEqual(await vote("ana", 4), ["Nothing is playing."]);
+    player.start("Cha");
+    assert.deepEqual(await vote("ana", 4), ["Vote counted: 1/2 to skip."]);
+    assert.deepEqual(await vote("ana", 4), ["Vote counted: 1/2 to skip."]);
+    assert.deepEqual(await vote("bob", 4), ["Skipped: Cha"]);
+    assert.equal(player.nowPlaying, undefined);
+});
+
+test("removes and moves queued tracks for admins, by whole positions only", async () => {
+    const { player, run } = setup();
+    ["music/a.mp3", "music/b.mp3", "music/c.mp3"].forEach((track) => player.enqueue(track));
+
+    assert.deepEqual(await run("!remove 1"), ["Only admins can do that."]);
+    assert.deepEqual(await run("!first 3"), ["Only admins can do that."]);
+    assert.deepEqual(await run("!first 3", true), ["Moved to the front: c"]);
+    assert.deepEqual(await run("!remove 2", true), ["Removed from the queue: a"]);
+    assert.deepEqual(player.queue, ["music/c.mp3", "music/b.mp3"]);
+    for (const invalid of ["0", "9", "-1", "x", "1.5", ""]) {
+        assert.deepEqual(await run(`!remove ${invalid}`, true), ["No track at this position."], invalid);
+    }
+    assert.equal(player.queue.length, 2);
+});
+
+test("queues a library file by its exact relative path only", async () => {
+    const { player, run } = setup();
+
+    assert.deepEqual(await run("!playfile album/Käärijä - Cha.mp3"), ["Only admins can do that."]);
+    assert.deepEqual(await run("!playfile album/Käärijä - Cha.mp3", true), ["Queued #1: Käärijä - Cha"]);
+    // Neither a partial name nor a path leaving the library is a listed file.
+    assert.deepEqual(await run("!playfile Cha", true), ["No track matches."]);
+    assert.deepEqual(await run("!playfile ../../etc/passwd", true), ["No track matches."]);
+    assert.deepEqual(player.queue, ["music/album/Käärijä - Cha.mp3"]);
+});
+
+test("offers a few library files to the modal", async () => {
+    const { context } = setup();
+
+    assert.deepEqual(await findForModal("joost", context), [
+        { name: "Joost - Luchtballon", path: "Joost - Luchtballon.mp3" },
+        { name: "Joost - Wachtmuziek", path: "Joost - Wachtmuziek.mp3" },
+    ]);
+    assert.deepEqual(await findForModal("", context), []);
+});
+
+test("goes back to the previous library track, for admins only", async () => {
+    const { player, run } = setup();
+    player.next(tracks);
+    player.start("Luchtballon");
+    player.end();
+    player.next(tracks);
+    player.start("Wachtmuziek");
+
+    assert.deepEqual(await run("!previous"), ["Only admins can do that."]);
+    assert.deepEqual(await run("!previous", true), ["Back to: Joost - Luchtballon"]);
+    assert.deepEqual(player.queue, ["music/Joost - Luchtballon.mp3"]);
+});
+
+test("does not go back to a track that is not in the library any more", async () => {
+    const { player, run } = setup();
+    // A track from a link is deleted once played.
+    player.enqueue("/tmp/links/id/song.mp3");
+    player.next(tracks);
+    player.start("song");
+    player.end();
+
+    assert.deepEqual(await run("!previous", true), ["No previous track to go back to."]);
+    assert.deepEqual(player.queue, []);
 });
